@@ -3,7 +3,7 @@
 A CSC 466 research project exploring whether smart edge queue management can protect
 essential vessel operations on Starlink while allowing crew use the network.
 
-**Live site:** [https://rowanhall.github.io/starlink-maritime-prioritization/](https://rowanhall.github.io/starlink-pacheedaht/)
+**Live site:** (https://rowanhall.github.io/starlink-pacheedaht/)
 
 **Team:** Jasper McLennan, Rowan Hall 
 **Course:** CSC 466, University of Victoria
