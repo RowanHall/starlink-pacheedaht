@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Starlink Performance on a Moving Vehicle</title>
+  <title>Mobile Starlink Performance over a Recurring Route</title>
   <style>
     :root {
       --bg: #ffffff;
@@ -86,6 +86,17 @@
       margin-top: 0.75rem;
     }
 
+    nav.links {
+      margin-top: 1rem;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      font-size: 0.9rem;
+    }
+
+    nav.links a {
+      margin: 0 0.5rem;
+      white-space: nowrap;
+    }
+
     section {
       margin-bottom: 2.25rem;
     }
@@ -102,12 +113,18 @@
       color: #1e293b;
     }
 
+    h3 {
+      font-size: 1.05rem;
+      font-weight: 700;
+      margin: 1.5rem 0 0.6rem;
+    }
+
     p {
       margin-bottom: 1.15rem;
       text-align: justify;
     }
 
-    ul {
+    ul, ol {
       margin: 0.75rem 0 1.25rem 1.5rem;
     }
 
@@ -115,11 +132,56 @@
       margin-bottom: 0.6rem;
     }
 
-    .schedule-title {
-      font-weight: 700;
-      margin-top: 1.25rem;
-      margin-bottom: 0.5rem;
-      display: block;
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.85em;
+      background: var(--code-bg);
+      padding: 0.1em 0.3em;
+      border-radius: 3px;
+    }
+
+    figure {
+      margin: 1.5rem 0;
+      text-align: center;
+    }
+
+    figure img {
+      max-width: 100%;
+      height: auto;
+      border: 1px solid var(--border);
+    }
+
+    figcaption {
+      font-size: 0.9rem;
+      color: var(--muted);
+      margin-top: 0.5rem;
+      text-align: left;
+    }
+
+    table.stats {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 1rem 0 1.5rem;
+      font-size: 0.95rem;
+    }
+
+    table.stats th,
+    table.stats td {
+      border-bottom: 1px solid var(--border);
+      padding: 0.45rem 0.5rem;
+      text-align: left;
+    }
+
+    table.stats td.num {
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .status {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      font-size: 0.8rem;
+      color: var(--muted);
     }
 
     ol.references {
@@ -166,7 +228,7 @@
 <body>
   <main class="paper-container">
     <header>
-      <h1>Starlink Performance on a Moving Vehicle</h1>
+      <h1>Mobile Starlink Performance over a Recurring Route</h1>
 
       <div class="authors">
         <div class="author-block">
@@ -184,90 +246,139 @@
         </div>
       </div>
 
-      <div class="date">October 9, 2026</div>
+      <div class="date">CSC 466 &middot; Fall 2026</div>
+
+      <nav class="links">
+        <a href="https://github.com/RowanHall/starlink-pacheedaht">GitHub repo</a>
+        <a href="https://github.com/RowanHall/starlink-pacheedaht/blob/main/explore.ipynb">Analysis notebook</a>
+        <a href="https://github.com/RowanHall/starlink-pacheedaht/blob/main/logbook.md">Logbook</a>
+        <a href="CSC_466_Project_Update__1__Jasper___Rowan_.pdf">Update 1</a>
+        <a href="CSC_466_Project_Update__Midterm__Jasper___Rowan_.pdf">Midterm update</a>
+      </nav>
     </header>
 
     <section id="problem">
       <h2>1. Problem</h2>
       <p>
-        Low Earth Orbit (LEO) satellite networks like Starlink offer broadband connectivity almost anywhere, but their real-world performance changes quite a bit once the terminal starts moving. Mobile terminals are now found mounted on buses, service vehicles, boats, and RVs, where users expect stable internet for navigation, telemetry, or remote work. However, vehicular deployments frequently suffer from sudden latency spikes, poor throughput, and brief connection dropouts.
+        Low Earth Orbit (LEO) satellite networks like Starlink offer broadband almost anywhere, but performance changes once the terminal starts moving. Mobile terminals are now mounted on buses, service vehicles, boats and RVs, and their users see sudden latency spikes, packet loss and short dropouts.
       </p>
       <p>
-        The underlying causes of these mobile performance drops are not yet fully understood or explored. When a vehicle is in motion, network reliability depends on a mix of overhead obstacles (such as tree canopies, terrain cuts, and overpasses) and rapid orbital dynamics, where terminals must switch beams or satellites every few seconds. Because existing studies look at isolated drives, it is difficult to determine whether a bad connection is an unavoidable spot on the road, an inefficient satellite handover, or bad weather. Understanding where and why these dropouts occur is essential for setting realistic Quality of Service (QoS) expectations, planning routes with reliable connection, and designing smarter handover protocols for mobile satellite systems.
+        On a moving vehicle, reliability depends on both the ground (tree canopy, hills, terrain cuts) and the sky (the terminal switching beams or satellites every few seconds). Most existing studies look at a single drive or a few drives over different roads, so it is hard to tell whether a bad connection is caused by a fixed spot on the road, a satellite handover, or something that changes from day to day.
       </p>
     </section>
 
-    <section id="prior-work">
-      <h2>2. Prior Work</h2>
+    <section id="dataset">
+      <h2>2. Dataset</h2>
       <p>
-        Laniewski et al. <a href="#ref-10559110">[1]</a> conducted a comprehensive evaluation of mobile Starlink performance using a Flat High Performance (FHP) dish mounted on a service van in Germany over a two-month period. Capturing over 15,000 stationary and mobile samples, they observed a mobile throughput degradation of ~10%. Unfortunately, their dataset remains limited by a relatively short observation window.
+        Our data comes from a Starlink dish mounted on a school bus that runs along Highway 14 between Port Renfrew and Sooke on Vancouver Island. The bus drives the same route twice per school day, once in the morning and once in the afternoon, and each trip takes a little over two hours. Collection began on September 9, 2026 and is still ongoing; we pull the data from the bucket with <code>rclone</code>.
       </p>
-      <p>
-        Laniewski et al. <a href="#ref-laniewski2025measuring">[2]</a> conducted a 300 km Autobahn test drive at fixed speeds up to 140 km/h, measuring signal degradation as the vehicle passed beneath 98 highway overpasses. Their study demonstrated significant performance degradation under high speed: mobile packet loss increased by 814% and median RTT increased by 45% relative to stationary controls. While their tests highlight short-term high-speed conditions with obstructions, the study is constrained by its brief timeframe.
-      </p>
-      <p>
-        Zhao et al. <a href="#ref-zhao2026demystifying">[3]</a> investigated Starlink handovers under vehicular mobility. By analyzing telemetry from a 5-hour drive, they found that mobile terminals frequently break the standard 15-second handover interval to circumvent transient physical obstructions. These dynamic beam switching events cause severe network interruptions taking up to two seconds to recover. However, their short observation window cannot reveal long-term geographic or seasonal performance trends.
-      </p>
-    </section>
-
-    <section id="approach">
-      <h2>3. Approach</h2>
-      <p>
-        Most mobile Starlink studies rely on a single trip or a few weeks of data. In contrast, our approach takes advantage of a massive 1.5-year dataset collected from a school bus running the exact same two-hour route, twice a day, every weekday.
-      </p>
-      <p>
-        Because the bus drives the same road hundreds of times across different seasons, weather, traffic conditions, and use conditions, it acts as a natural controlled experiment. Holding the route constant makes it much easier to figure out what actually causes bad performance, indicating whether a drop in service is tied to a specific spot on the road (like trees, hills, or bridges) or to satellite issues overhead.
-      </p>
-      <p>Our approach focuses on three main steps:</p>
+      <p>A logger on the bus saves data in 30-minute chunks, grouped into one session per trip. It records:</p>
       <ul>
-        <li>
-          <strong>Mapping Route Hotspots:</strong> We map latency and packet loss along the entire route to see if specific spots consistently suffer from poor connectivity, and whether those trouble spots stay the same from day to day.
-        </li>
-        <li>
-          <strong>Comparing Trips Over Time:</strong> We compare morning versus afternoon runs, weekdays versus weekends, and changes across seasons to see how time of day, network traffic, and weather affect performance.
-        </li>
-        <li>
-          <strong>Tracking Satellite Handovers:</strong> Using logged satellite IDs and GPS, we track every time the terminal switches satellites to see how often handovers trigger latency spikes or temporary dropouts, and whether those handovers are scheduled or forced by blockages.
-        </li>
+        <li><strong>Dish status</strong> (about twice a second): latency to the Starlink PoP, ping drop rate, throughput, signal quality, dish orientation, and whether the dish is obstructed.</li>
+        <li><strong>GPS</strong> (about twice a second): the bus's position.</li>
+        <li><strong>Outages</strong>: each time the dish loses connection, with a cause and a duration.</li>
+        <li><strong>High-rate pings</strong>: one ping every 10&nbsp;ms, for a finer view of latency and loss.</li>
       </ul>
+      <p>
+        Because the route is held constant over a hundred-plus trips with different days, weather and loads, the dataset acts as a natural controlled experiment.
+      </p>
     </section>
 
-    <section id="deliverables">
-      <h2>4. Deliverables</h2>
+    <section id="questions">
+      <h2>3. Research Questions</h2>
+      <ol>
+        <li>
+          <strong>Route hotspots.</strong> How does latency vary along the route, and are there locations with consistently high latency or degraded performance? <span class="status">(answered for Sept 9 &ndash; Nov 27, see &sect;5)</span>
+        </li>
+        <li>
+          <strong>Repeatability.</strong> Are performance patterns repeatable across different days when the bus passes the same locations? Does this differ between morning and afternoon runs, or between dry and rainy days? <span class="status">(in progress)</span>
+        </li>
+        <li>
+          <strong>Satellite handovers.</strong> How often do satellite handovers line up with latency spikes or dropouts, and are those handovers scheduled or forced by obstructions? <span class="status">(planned)</span>
+        </li>
+      </ol>
+    </section>
+
+    <section id="method">
+      <h2>4. Method</h2>
       <p>
-        Below are our planned project deliverables and a rough biweekly schedule. Both the deliverables and schedule are subject to change.
+        All analysis is in <a href="https://github.com/RowanHall/starlink-pacheedaht/blob/main/explore.ipynb"><code>explore.ipynb</code></a> and uses <code>pandas</code> and <code>matplotlib</code>.
       </p>
+      <ol>
+        <li><strong>Load a trip.</strong> For each session folder, stack the GPS (<code>GRPC_LOCATION</code>) and dish status (<code>GRPC_STATUS</code>) CSVs from every 30-minute chunk and parse the timestamps.</li>
+        <li><strong>Attach positions.</strong> Use <code>pd.merge_asof</code> to give every status reading the GPS position nearest in time (within 1&nbsp;s).</li>
+        <li><strong>Keep full trips.</strong> Load every session from Sept 9 to Nov 27 (144 sessions, about 1.5 million readings) and keep only the 88 trips longer than 60 minutes. Shorter sessions are things like depot runs, service stops or charter use.</li>
+        <li><strong>Grid the route.</strong> Round positions to 3 decimal places (squares of roughly 100&nbsp;m) and average ping drop rate and latency over every reading from every trip in each square.</li>
+      </ol>
+    </section>
 
-      <span class="schedule-title">Deliverables</span>
-      <ul>
-        <li>Cleaned/processed dataset (latency + GPS + satellite ID aligned)</li>
-        <li>Route-based visualizations / performance maps</li>
-        <li>Handover analysis + latency-correlation results</li>
-        <li>Statistical/ML model identifying recurring and anomalous patterns</li>
-        <li>Final report + presentation</li>
-        <li>Public project website/repo URL</li>
-      </ul>
+    <section id="results">
+      <h2>5. Results So Far</h2>
 
-      <span class="schedule-title">Biweekly Schedule</span>
+      <h3>A single trip: November 23 morning</h3>
+      <p>
+        We first worked through one full morning trip. The dish reported being obstructed only 0.6% of the time, yet 5.1% of pings were dropped. Most packet loss therefore happens while the dish does <em>not</em> report an obstruction, so obstruction alone does not explain the loss. Both obstructions and drops cluster in the stretch east of Port Renfrew (around 48.50&ndash;48.55&deg;N, 124.3&ndash;124.4&deg;W).
+      </p>
+      <figure>
+        <img src="images/obstructions_nov23.png" alt="Route map with obstructed moments marked in red" />
+        <figcaption>Figure 1: Moments when the dish reported an obstruction (red) along the November 23 morning trip.</figcaption>
+      </figure>
+      <figure>
+        <img src="images/droprate_nov23.png" alt="Route map coloured by ping drop rate for November 23" />
+        <figcaption>Figure 2: Ping drop rate along the November 23 morning trip. Darker red means more loss.</figcaption>
+      </figure>
+
+      <h3>All full trips: September 9 &ndash; November 27</h3>
+      <p>
+        Aggregating all 88 full trips gives the same picture as the single trip. Loss is concentrated at the north-western, Port Renfrew end of the route. We checked whether this was just the dish warming up after being powered on by dropping the first 5 minutes of each trip; the map did not change, so the high loss near Port Renfrew is real.
+      </p>
+      <figure>
+        <img src="images/droprate_all.png" alt="Route map of average ping drop rate across all full trips" />
+        <figcaption>Figure 3: Average ping drop rate per ~100&nbsp;m square across all 88 full trips.</figcaption>
+      </figure>
+      <p>
+        Splitting the route at 124.0&deg;W (about Jordan River), where the forested, hilly western section gives way to the more open eastern section, shows a clear difference:
+      </p>
+      <table class="stats">
+        <tr><th>Metric (88 full trips)</th><th style="text-align:right">Value</th></tr>
+        <tr><td>Average ping drop rate, whole route</td><td class="num">7.6%</td></tr>
+        <tr><td>Average ping drop rate, west of 124.0&deg;W</td><td class="num">11.0%</td></tr>
+        <tr><td>Average ping drop rate, east of 124.0&deg;W</td><td class="num">3.1%</td></tr>
+        <tr><td>Median latency to PoP</td><td class="num">~21 ms</td></tr>
+        <tr><td>Mean latency to PoP</td><td class="num">30.7 ms</td></tr>
+        <tr><td>Per-square average latency (5th&ndash;95th percentile)</td><td class="num">19.1 &ndash; 66.8 ms</td></tr>
+      </table>
+      <p>
+        Typical latency is about 21&nbsp;ms, but occasional large spikes pull the mean up to about 31&nbsp;ms. The highest-latency squares are around Port Renfrew and along the middle of the route near 124.2&deg;W.
+      </p>
+      <figure>
+        <img src="images/latency_all.png" alt="Route map of average latency across all full trips" />
+        <figcaption>Figure 4: Average latency to the Starlink PoP per ~100&nbsp;m square across all 88 full trips (colour scale clipped to the 5th&ndash;95th percentile).</figcaption>
+      </figure>
+    </section>
+
+    <section id="next">
+      <h2>6. Next Steps</h2>
       <ul>
-        <li><strong>Weeks 1–2:</strong> Data cleaning and exploration</li>
-        <li><strong>Weeks 3–4:</strong> Route-based visualizations / performance maps</li>
-        <li><strong>Weeks 5–6:</strong> Handover analysis + latency-correlation results</li>
-        <li><strong>Weeks 7–8:</strong> Statistical/ML model identifying recurring and anomalous patterns, Final Report</li>
+        <li>Check whether the poor-connection squares are the same trip after trip, and compare morning versus afternoon runs (Question 2).</li>
+        <li>Add historical weather records to compare dry and rainy days.</li>
+        <li>Identify satellite handovers and measure loss and latency around each one (Question 3).</li>
+        <li>Build a simple model of expected loss per route segment and flag unusual trips.</li>
+        <li>Final presentation and report.</li>
       </ul>
     </section>
 
     <section id="references">
-      <h2>5. References</h2>
+      <h2>7. References</h2>
       <ol class="references">
-        <li id="ref-10559110">
-          D. Laniewski et al., "Mobile Starlink performance evaluation," <em>IEEE / ACM Publications</em>, 2024.
+        <li id="ref-laniewski2025">
+          D. Laniewski, E. Lanfer, and N. Aschenbruck. Measuring mobile Starlink performance: A comprehensive look. <em>IEEE Open Journal of the Communications Society</em>, 6:1266&ndash;1283, 2025.
         </li>
-        <li id="ref-laniewski2025measuring">
-          D. Laniewski et al., "Measuring mobile Starlink performance under high-speed and obstructed vehicular environments," 2025.
+        <li id="ref-laniewski2024">
+          D. Laniewski, E. Lanfer, S. Beginn, J. Dunker, M. D&uuml;ckers, and N. Aschenbruck. Starlink on the road: A first look at mobile Starlink performance in central Europe. In <em>2024 8th Network Traffic Measurement and Analysis Conference (TMA)</em>, pages 1&ndash;8, 2024.
         </li>
-        <li id="ref-zhao2026demystifying">
-          Y. Zhao et al., "Demystifying Starlink handovers under vehicular mobility," 2026.
+        <li id="ref-zhao2026">
+          J. Zhao, J. Baude, A. Ahangarpour, V. K. Devulapalli, S. G. L. Divakarla, Z.-L. Zhang, and J. Pan. Demystifying Starlink network performance under vehicular mobility with dynamic beam switching. <em>arXiv preprint arXiv:2601.13790</em>, 2026.
         </li>
       </ol>
     </section>

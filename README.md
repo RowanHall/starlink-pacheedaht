@@ -1,39 +1,57 @@
-# Prioritizing Maritime Starlink Traffic for Commercial Fishing Vessels
+# Mobile Starlink Performance over a Recurring Route
 
-A CSC 466 research project exploring whether smart edge queue management can protect
-essential vessel operations on Starlink while allowing crew use the network.
+A CSC 466 research project measuring how a Starlink dish on a school bus performs as it drives
+the same route along Highway 14 (Port Renfrew to Sooke, BC) twice every school day.
 
-**Live site:** (https://rowanhall.github.io/starlink-pacheedaht/)
+**Live site:** https://rowanhall.github.io/starlink-pacheedaht/
 
-**Team:** Jasper McLennan, Rowan Hall 
-**Course:** CSC 466, University of Victoria
+**Team:** Jasper McLennan, Rowan Hall
+**Course:** CSC 466, University of Victoria, Fall 2026
 
 ## The Problem
 
-Commercial fishing vessels increasingly depend on Starlink for both essential operations
-and crew welfare. When off-shift crew use high-bandwidth apps (video streaming, cloud
-backups), the shared uplink saturates and suffers **bufferbloat** 
-
-This causes latency spikes that can disrupt critical bridge traffic and vessel telematics. 
-This causes operators to restrict crew to messaging and light browsing to
-avoid interfering with essential ship operations. Having experience in the fishing industry, we
-have lived this trade-off firsthand.
+Starlink performance changes once the terminal is moving: latency spikes, packet loss and short
+dropouts. Most mobile Starlink studies look at a single drive or a few drives over different roads,
+so it is hard to tell whether a bad connection comes from a fixed spot on the road (trees, hills),
+from satellite handovers, or from conditions that change day to day.
 
 ## Our Approach
 
-We want to replace that policy with **edge traffic prioritization and Active Queue
-Management** (e.g. FQ-CoDel / CAKE, or dynamic rate-limiting) tuned to Starlink's fluctuating
-capacity. Our goal is to let queue management automatically protect necessary operational traffic, allowing
-crew to use the network without risk.
+The bus drives the same route over a hundred times across different days, weather and loads, so
+it acts as a natural controlled experiment. Data has been collected since September 9, 2026:
+dish status and GPS (about twice a second), outage logs, and 10 ms pings, saved in 30-minute
+chunks with one session per trip.
 
-## Plan
+Research questions:
 
-1. **Benchmark & test locally** — measure baseline latency under load and compare queueing/QoS
-   policies on a controlled testbed (possibly using UVic's Starlink setup).
-2. **Deploy on a real vessel** — run the most promising configuration on an edge
-   gateway/router connected to an active vessel terminal and measure real-world improvement
-   under crew load.
+1. **Route hotspots:** how does latency vary along the route, and are there locations with
+   consistently degraded performance?
+2. **Repeatability:** are those patterns the same from day to day (morning vs. afternoon, dry vs. rainy)?
+3. **Satellite handovers:** how often do handovers line up with latency spikes or dropouts?
+
+## Results So Far (Question 1)
+
+From 88 full trips (> 60 min) between Sept 9 and Nov 27, 2026:
+
+- Average ping drop rate is **7.6%**: **11.0%** on the forested western half (west of 124.0°W,
+  about Jordan River) vs. **3.1%** on the eastern half.
+- Median latency to the Starlink PoP is about **21 ms**; the mean is **30.7 ms** because of spikes.
+- The worst stretch is around Port Renfrew. Dropping the first 5 minutes after power-on does not
+  change this, so it is not a warm-up effect.
+- On a single trip (Nov 23 AM) the dish reported an obstruction only 0.6% of the time but dropped
+  5.1% of pings, so obstruction alone does not explain the loss.
 
 ## This Repository
 
-Static website hosted on GitHub Pages
+| File | What it is |
+|------|------------|
+| `explore.ipynb` | Main analysis notebook (loading, GPS merge, route maps, aggregate results) |
+| `index.html` | Project website, hosted on GitHub Pages |
+| `images/` | Figures exported from the notebook for the website |
+| `logbook.md` | Weekly project logbook |
+| `CSC_466_Project_Update_*.pdf` | Project Update 1 and Midterm Update |
+
+## Running the Notebook
+
+The notebook expects the raw data in `pacheedaht_data/session-*/` (pulled from the project bucket
+with `rclone`; not committed). It needs `pandas` and `matplotlib`.
