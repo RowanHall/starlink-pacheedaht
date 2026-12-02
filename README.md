@@ -49,7 +49,6 @@ From 88 full trips (> 60 min) between Sept 9 and Nov 27, 2026:
 | `index.html` | Project website, hosted on GitHub Pages |
 | `images/` | Figures exported from the notebook for the website |
 | `logbook.md` | Weekly project logbook |
-| `CSC_466_Project_Update_*.pdf` | Project Update 1 and Midterm Update |
 
 ## Running the Notebook
 

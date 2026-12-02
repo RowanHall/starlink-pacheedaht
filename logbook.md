@@ -1,6 +1,6 @@
 # Logbook
 
-[Home](README.md) · **Logbook** · [Website](https://rowanhall.github.io/starlink-pacheedaht/) · [Project Update 1](CSC_466_Project_Update__1__Jasper___Rowan_.pdf) · [Midterm Update](CSC_466_Project_Update__Midterm__Jasper___Rowan_.pdf) · [Notebook](explore.ipynb)
+[Home](README.md) · **Logbook** · [Website](https://rowanhall.github.io/starlink-pacheedaht/) · [Notebook](explore.ipynb)
 
 ---
 
