@@ -1,39 +1,47 @@
 \documentclass[11pt]{article}
-\usepackage[margin=1in]{geometry}
+\usepackage[margin=0.75in]{geometry}
+\usepackage{enumitem}
+\setlist{itemsep=1pt,topsep=3pt}
+\usepackage{titling}
+\setlength{\droptitle}{-4em}
 \usepackage[T1]{fontenc}
 \usepackage{graphicx}
 \usepackage{float}
 \usepackage{booktabs}
 \usepackage{url}
+\usepackage{caption}
+\captionsetup{font=small}
+\setlength{\textfloatsep}{8pt}
+\setlength{\floatsep}{6pt}
+\setlength{\intextsep}{6pt}
 
-% Figures: export these from explore.ipynb with plt.savefig("<name>.png", dpi=200, bbox_inches="tight")
+% Figures: export these from q123.ipynb / q45.ipynb with plt.savefig("<name>.png", dpi=200, bbox_inches="tight")
 % and upload them next to this file. If a file is missing, a placeholder box is shown instead.
 \newcommand{\fig}[2]{\IfFileExists{#1}{\includegraphics[width=#2]{#1}}{\fbox{\parbox{0.8\textwidth}{\centering\vspace{1cm}[missing \detokenize{#1}]\vspace{1cm}}}}}
 
 \title{\textbf{Update \#3: Mobile Starlink Performance over Recurring Route}}
 \author{
   \textbf{Jasper McLennan (V01014572)}\\
-  \small Department of Computer Science\\
-  \small University of Victoria\\
   \small \texttt{jaspermclennan@uvic.ca}
   \and
   \textbf{Rowan Hall (V01041357)}\\
-  \small Department of Computer Science\\
-  \small University of Victoria\\
-  \small \texttt{rowanhall@uvic.ca}
+  \small \texttt{rowanhall@uvic.ca}\\[-0.5em]
+  \and
+  \small Department of Computer Science, University of Victoria
 }
-\date{December 4, 2026}
+\date{\vspace{-1em}December 4, 2026}
+\predate{\begin{center}\small}
 
 \begin{document}
 \maketitle
 
 \section{Summary}
-This update covers weeks 5--6 of our schedule. It is later than our biweekly plan intended. Since the midterm update we have moved from a single trip to every trip in the dataset and aligned our work with the five research questions in the project description. Questions 1--3 (route hotspots, repeatability across days, and differences by direction, time of day, weekday and season) are answered; question 4 (satellite handovers) is in progress and question 5 (explaining the variation) is planned. All analysis is in \texttt{explore.ipynb} in our project repository, and results are summarized on our project website (\url{https://rowanhall.github.io/starlink-pacheedaht/}).
+This update covers weeks 5--6 of our schedule. It is later than our biweekly plan intended. Since the midterm update we have moved from a single trip to every trip in the dataset and aligned our work with the five research questions in the project description. Questions 1--3 (route hotspots, repeatability across days, and differences by direction, time of day, weekday and season) are answered for all 88 full trips. Questions 4 (satellite handovers) and 5 (explaining the variation) have first results on the 54 trips that satellite identification has finished so far (September~9 to October~26). The analysis is in \texttt{q123.ipynb} and \texttt{q45.ipynb} in our project repository, and results are summarized on our project website (\url{https://rowanhall.github.io/starlink-pacheedaht/}).
 
 \section{Progress}
-\paragraph{Data.} We downloaded the full bucket (499 compressed 30-minute chunks, about 2~GB, September~9 to November~27). Because of limited disk space we unpacked only the dish status and GPS files for every trip, plus one complete trip (November~23 morning) for detailed inspection and satellite identification.
+\paragraph{Data.} We downloaded the full bucket (499 compressed 30-minute chunks, about 2~GB, September~9 to November~27). Because of limited disk space we unpacked only the dish status and GPS files for every trip, plus the 10~ms ping logs for the trips used in Q4--Q5. We run the \texttt{leoviz} tool on every 30-minute chunk to estimate the serving satellite from the dish's obstruction map and public orbit data (TLEs).
 
-\paragraph{Processing.} We rebuilt our processing as a single notebook that:
+\paragraph{Processing.} We rebuilt our processing in \texttt{q123.ipynb}, which:
 \begin{enumerate}
   \item loads the GPS and dish status files for each trip and parses their timestamps;
   \item gives every dish status reading the GPS position closest in time (within 1~s) using \texttt{pandas.merge\_asof};
@@ -75,18 +83,12 @@ Across the 88 full trips, loss is concentrated in the western half of the route 
 
 Typical latency is about 21~ms, but occasional large spikes raise the mean to about 31~ms. The highest-latency squares are around Port Renfrew and near 124.2$^\circ$W (Figure~\ref{fig:lat}). On a single trip (November~23 morning), the dish reported being obstructed only 0.6\% of the time, yet 5.1\% of pings were dropped, so obstruction alone does not explain most of the loss.
 
-\begin{figure}[H]
+\begin{figure}[!htb]
   \centering
-  \fig{drop_rate_all_trips.png}{\textwidth}
-  \caption{Average ping drop rate per $\sim$100~m square across all 88 full trips.}
-  \label{fig:drop}
-\end{figure}
-
-\begin{figure}[H]
-  \centering
-  \fig{latency_all_trips.png}{\textwidth}
-  \caption{Average latency to the Starlink PoP per $\sim$100~m square (colour scale clipped to the 5th--95th percentile).}
-  \label{fig:lat}
+  \fig{drop_rate_all_trips.png}{0.49\textwidth}\hfill
+  \fig{latency_all_trips.png}{0.49\textwidth}
+  \caption{Average ping drop rate (left) and average latency to the Starlink PoP (right, colour scale clipped to the 5th--95th percentile) per $\sim$100~m square across all 88 full trips.}
+  \label{fig:drop}\label{fig:lat}
 \end{figure}
 
 \subsection{Q2: Are the patterns repeatable across days?}
@@ -97,15 +99,15 @@ We split the 88 full trips randomly into two halves of 44 and computed the avera
   \item \textbf{Typical latency is also repeatable, but spikes are not:} mean latency per square agrees only weakly ($r = 0.41$, Figure~\ref{fig:rep}, right), but median latency agrees well ($r = 0.79$). The occasional large spikes that raise the mean occur at different places on different days, suggesting causes that change between trips, such as satellite handovers or network load.
 \end{itemize}
 
-\begin{figure}[H]
+\begin{figure}[!htb]
   \centering
-  \fig{repeatability.png}{\textwidth}
+  \fig{repeatability.png}{0.62\textwidth}
   \caption{Each dot is one $\sim$100~m square: its average in one random half of the trips (x) against the other half (y). Dots near the dashed line mean both halves agree.}
   \label{fig:rep}
 \end{figure}
 
 \subsection{Q3: Differences by direction, time of day, weekday and season}
-\paragraph{Direction and time of day.} The bus drives east in the morning and west in the afternoon, so these two comparisons are the same. Afternoon (westbound) trips are worse on both measures (Table~\ref{tab:ampm}, Figure~\ref{fig:ampm}). Both differences are statistically significant (t-test), but the latency gap of about 1~ms is too small to matter in practice. Possible explanations are higher network load in the afternoon, the opposite driving direction changing what blocks the dish, or different satellite positions; because afternoon trips are always westbound, our data cannot separate these.
+\paragraph{Direction and time of day.} The bus drives east in the morning and west in the afternoon, so these two comparisons are the same. Afternoon (westbound) trips are worse on both measures (Table~\ref{tab:ampm}). Both differences are statistically significant (t-test), but the latency gap of about 1~ms is too small to matter in practice. Possible explanations are higher network load in the afternoon, the opposite driving direction changing what blocks the dish, or different satellite positions; because afternoon trips are always westbound, our data cannot separate these.
 
 \begin{table}[H]
   \centering
@@ -121,16 +123,10 @@ We split the 88 full trips randomly into two halves of 44 and computed the avera
   \label{tab:ampm}
 \end{table}
 
-\begin{figure}[H]
-  \centering
-  \fig{am_pm.png}{0.85\textwidth}
-  \caption{Per-trip drop rate and median latency for morning and afternoon trips.}
-  \label{fig:ampm}
-\end{figure}
 
 \paragraph{Day of week.} There is no meaningful difference between weekdays: average drop rate ranges from 7.1\% (Monday) to 7.9\% (Thursday) and median latency from 20.7 to 21.2~ms, with 15--21 trips per weekday.
 
-\paragraph{Season.} Packet loss decreased over the term while latency stayed flat at about 21~ms (Figure~\ref{fig:term}). Each month has equal numbers of morning and afternoon trips, and the decrease appears in both directions (Table~\ref{tab:month}), so it is not caused by trip mix. Possible explanations include leaves falling from deciduous trees along the route and improvements to the Starlink network; our data cannot separate these. With only three months of data, this is a trend rather than a seasonal pattern.
+\paragraph{Season.} Packet loss decreased over the term while median latency stayed flat at about 21~ms. Each month has equal numbers of morning and afternoon trips, and the decrease appears in both directions (Table~\ref{tab:month}), so it is not caused by trip mix. Possible explanations include leaves falling from deciduous trees along the route and improvements to the Starlink network; our data cannot separate these. With only three months of data, this is a trend rather than a seasonal pattern.
 
 \begin{table}[H]
   \centering
@@ -147,48 +143,75 @@ We split the 88 full trips randomly into two halves of 44 and computed the avera
   \label{tab:month}
 \end{table}
 
-\begin{figure}[H]
+
+\subsection{Q4: How often does the dish switch satellites, and how do handovers affect the connection?}
+Starlink re-assigns each dish to a satellite every 15~s (at :12, :27, :42 and :57 past each minute). Using \texttt{leoviz}, we take the serving satellite of each 15~s slot to be the satellite whose track starts at that slot boundary; this identifies the satellite for 69\% of seconds. For loss we use the 10~ms pings to the Starlink gateway (29.2 million pings over 54 trips) rather than the dish's once-per-second drop rate.
+\begin{itemize}
+  \item \textbf{Handovers are almost constant.} The satellite changed at 92\% of the 14,676 slot boundaries where both satellites are known, about 3.7 handovers per minute. 94\% of satellites serve a single 15~s slot, and a typical trip uses about 300 different satellites.
+  \item \textbf{Each reallocation causes a short loss and latency spike.} Ping loss in the first 0.5~s after a reallocation is 14.4\%, against 6.7\% for the rest of the slot, and median latency in the first 0.1~s is 27.8~ms against 21.1~ms (Figure~\ref{fig:cycle}). Loss was higher right after reallocation on all 54 trips (median 2.2$\times$, paired Wilcoxon $p = 1.6\times10^{-10}$), matching the 15~s reconfiguration effect reported by Zhao et al.~\cite{zhao2026}.
+  \item \textbf{The cause is the reallocation, not the satellite change.} The spike is as large when the dish keeps the same satellite (2.4$\times$, 1,193 boundaries) as when it switches (2.3$\times$, 13,483 boundaries).
+  \item \textbf{Outages.} Of the 3,843 outages of at least 1~s with all pings lost (median 2.5~s), 11\% start in the first 0.5~s after a reallocation, against 3\% expected by chance. Reallocations trigger some outages, but most start at other times.
+  \item \textbf{Elevation.} Loss falls from about 10\% when the serving satellite is below 60$^\circ$ to 5.7\% when it is at 80--90$^\circ$; latency barely changes.
+\end{itemize}
+\textbf{Limitations.} Satellite identification works better while the bus is moving through tree cover, so identified seconds have more loss than unidentified ones (9.1\% vs.\ 2.1\%). The small rise just before 15~s in Figure~\ref{fig:cycle} is likely the same spike shifted by a $\sim$0.1~s clock offset between the logger and Starlink's schedule.
+
+\begin{figure}[!htb]
   \centering
-  \fig{over_term.png}{\textwidth}
-  \caption{Per-trip drop rate and median latency over the term (blue = morning, orange = afternoon).}
-  \label{fig:term}
+  \fig{handover_cycle.png}{0.58\textwidth}
+  \caption{Ping loss and median RTT against time since the last 15~s reallocation, stacked over every slot of the 54 trips.}
+  \label{fig:cycle}
 \end{figure}
 
-%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-% ROWAN: add your Q4 (satellite handover) progress here, e.g.
-% what you ran (leoviz identify on the Nov 23 trip), what it produced,
-% any first numbers (handovers per trip, on-schedule vs off-schedule),
-% and a figure if you have one. Then update the Q4 bullet in Next Steps.
-%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-\subsection{Q4: Satellite handovers (in progress)}
-% (Rowan's text goes here)
+\subsection{Q5: How much of the variation do location, obstruction and satellite explain?}
+We built one row per trip and $\sim$100~m square (28,008 rows, 1,041 squares) and predicted that trip's ping loss in the square from groups of factors added one at a time: \emph{location} (the square's loss on all \emph{other} trips), \emph{obstruction} (fraction of time the dish reported being obstructed), \emph{satellite} (elevation, satellites in view, how often the satellite was identified) and \emph{other} (AM/PM and direction, day of term, speed, low-SNR flag). Models are tested on unseen trips (5-fold cross-validation grouped by trip) and weighted by pings sent.
+
+\begin{table}[H]
+  \centering
+  \small
+  \begin{tabular}{lrr}
+    \toprule
+    Factors (cumulative) & $R^2$, linear & $R^2$, boosted trees \\
+    \midrule
+    Location & 0.379 & 0.395 \\
+    + Obstruction & 0.392 & 0.411 \\
+    + Satellite & 0.401 & 0.435 \\
+    + Other (time, direction, speed, SNR) & 0.400 & 0.446 \\
+    \bottomrule
+  \end{tabular}
+  \caption{Share of the variation in per-trip, per-square ping loss explained on held-out trips.}
+  \label{tab:q5}
+\end{table}
+
+\textbf{Location dominates} (about 40\%), agreeing with Q2. Obstruction and satellite factors each explain about 8\% on their own, but add only 1.6 and 2.4 points on top of location, because the obstructed, low-elevation spots are the same forested spots that are always bad. The remaining $\sim$55\% is \textbf{not day-to-day conditions}: only 0.5\% of the leftover error is a constant per-trip offset, so weather and day-level load matter little once location is known. Instead it is short-term variation within a trip. Part of it is the reallocation cycle from Q4 (the first second after each reallocation holds 11\% of all lost pings but only 7\% of pings sent); the rest likely comes from factors we cannot measure, such as satellite and cell load, Starlink's scheduling, line of sight through trees toward the specific satellite, and the bus's exact position within a square.
+
 
 \section{Next Steps}
 \begin{itemize}
-  \item \textbf{Q4, satellite handovers:} run the leoviz satellite-identification step (in progress on the November~23 trip), count handovers, and compare loss and latency around them. This may also explain the latency spikes found in Q2.
-  \item \textbf{Q5, explaining the variation:} estimate how much of the variation in loss is explained by location, obstruction and serving satellite.
+  \item \textbf{Extend Q4--Q5 to all trips:} finish running \texttt{leoviz} on the November trips and re-run \texttt{q45.ipynb} on all 88 full trips.
+  \item \textbf{Latency spikes:} check whether the large latency spikes from Q2 line up with reallocations or outages.
+  \item \textbf{Anomalies:} use the Q5 model to flag trips and squares that are much worse than predicted.
   \item Final presentation (December~4), final report (December~14) and website (December~21).
 \end{itemize}
 
-\section{Deliverables}
-\paragraph{Deliverables:}
-\begin{itemize}
-  \item Cleaned/processed dataset (latency + GPS aligned; satellite ID in progress)
-  \item Route-based visualizations / performance maps (done)
-  \item Repeatability and time-of-day / seasonal comparisons (done)
-  \item Handover analysis + latency-correlation results (in progress)
-  \item Statistical/ML model identifying recurring and anomalous patterns
-  \item Final report + presentation
-\end{itemize}
+\section{Deliverables and Schedule}
+\begin{table}[H]
+  \centering
+  \small
+  \begin{tabular}{lp{0.42\textwidth}p{0.42\textwidth}}
+    \toprule
+    Weeks & Deliverable & Status \\
+    \midrule
+    1--2 & Cleaned/processed dataset & Done (latency + GPS aligned; satellite ID for 54 of 88 trips) \\
+    3--4 & Route-based visualizations / performance maps & Done \\
+    3--4 & Repeatability and time-of-day / seasonal comparisons & Done \\
+    5--6 & Handover analysis + latency-correlation results & Done for 54 trips; extending to all trips \\
+    7--8 & Statistical/ML model of recurring and anomalous patterns & Variation model done; anomaly detection in progress \\
+    7--8 & Final report + presentation & Presentation Dec.~4; report Dec.~14 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
 
-\paragraph{Biweekly Schedule:}
-\begin{itemize}
-  \item Weeks 1--2: Data cleaning and exploration (Completed)
-  \item Weeks 3--4: Route-based visualizations / performance maps (Completed)
-  \item Weeks 5--6: Handover analysis + latency-correlation results (In progress)
-  \item Weeks 7--8: Statistical/ML model identifying recurring and anomalous patterns, Final Report
-\end{itemize}
-
+\begingroup\small
 \begin{thebibliography}{9}
 \bibitem{laniewski2025}
 D.~Laniewski, E.~Lanfer, and N.~Aschenbruck.
@@ -205,5 +228,6 @@ J.~Zhao, J.~Baude, A.~Ahangarpour, V.~K.~Devulapalli, S.~G.~L.~Divakarla, Z.-L.~
 \newblock Demystifying Starlink network performance under vehicular mobility with dynamic beam switching.
 \newblock \emph{arXiv preprint arXiv:2601.13790}, 2026.
 \end{thebibliography}
+\endgroup
 
 \end{document}
