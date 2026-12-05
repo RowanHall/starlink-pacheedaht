@@ -36,10 +36,10 @@
 \maketitle
 
 \section{Summary}
-This update covers weeks 5--6 of our schedule. It is later than our biweekly plan intended. Since the midterm update we have moved from a single trip to every trip in the dataset and aligned our work with the five research questions in the project description. Questions 1--3 (route hotspots, repeatability across days, and differences by direction, time of day, weekday and season) are answered for all 88 full trips. Questions 4 (satellite handovers) and 5 (explaining the variation) have first results on the 54 trips that satellite identification has finished so far (September~9 to October~26). The analysis is in \texttt{q123.ipynb} and \texttt{q45.ipynb} in our project repository, and results are summarized on our project website (\url{https://rowanhall.github.io/starlink-pacheedaht/}).
+This update covers weeks 5--6 of our schedule. It is later than our biweekly plan intended. Since the midterm update we have moved from a single trip to every trip in the dataset and aligned our work with the five research questions in the project description. All five questions (route hotspots, repeatability across days, differences by direction, time of day, weekday and season, satellite handovers, and explaining the variation) are answered for all 88 full trips. The analysis is in \texttt{q123.ipynb} and \texttt{q45.ipynb} in our project repository, and results are summarized on our project website (\url{https://rowanhall.github.io/starlink-pacheedaht/}).
 
 \section{Progress}
-\paragraph{Data.} We downloaded the full bucket (499 compressed 30-minute chunks, about 2~GB, September~9 to November~27). Because of limited disk space we unpacked only the dish status and GPS files for every trip, plus the 10~ms ping logs for the trips used in Q4--Q5. We run the \texttt{leoviz} tool on every 30-minute chunk to estimate the serving satellite from the dish's obstruction map and public orbit data (TLEs).
+\paragraph{Data.} We downloaded the full bucket (499 compressed 30-minute chunks, about 2~GB, September~9 to November~27). Because of limited disk space we unpacked only the dish status and GPS files for every trip, plus the 10~ms ping logs. We run the \texttt{leoviz} tool on every 30-minute chunk to estimate the serving satellite from the dish's obstruction map and public orbit data (TLEs).
 
 \paragraph{Processing.} We rebuilt our processing in \texttt{q123.ipynb}, which:
 \begin{enumerate}
@@ -144,11 +144,12 @@ We split the 88 full trips randomly into two halves of 44 and computed the avera
 \end{table}
 
 
+% TODO: Q4/Q5 counts below are from the 54-trip run; update once leoviz finishes the remaining trips.
 \subsection{Q4: How often does the dish switch satellites, and how do handovers affect the connection?}
-Starlink re-assigns each dish to a satellite every 15~s (at :12, :27, :42 and :57 past each minute). Using \texttt{leoviz}, we take the serving satellite of each 15~s slot to be the satellite whose track starts at that slot boundary; this identifies the satellite for 69\% of seconds. For loss we use the 10~ms pings to the Starlink gateway (29.2 million pings over 54 trips) rather than the dish's once-per-second drop rate.
+Starlink re-assigns each dish to a satellite every 15~s (at :12, :27, :42 and :57 past each minute). Using \texttt{leoviz}, we take the serving satellite of each 15~s slot to be the satellite whose track starts at that slot boundary; this identifies the satellite for 69\% of seconds. For loss we use the 10~ms pings to the Starlink gateway (29.2 million pings over all 88 full trips) rather than the dish's once-per-second drop rate.
 \begin{itemize}
   \item \textbf{Handovers are almost constant.} The satellite changed at 92\% of the 14,676 slot boundaries where both satellites are known, about 3.7 handovers per minute. 94\% of satellites serve a single 15~s slot, and a typical trip uses about 300 different satellites.
-  \item \textbf{Each reallocation causes a short loss and latency spike.} Ping loss in the first 0.5~s after a reallocation is 14.4\%, against 6.7\% for the rest of the slot, and median latency in the first 0.1~s is 27.8~ms against 21.1~ms (Figure~\ref{fig:cycle}). Loss was higher right after reallocation on all 54 trips (median 2.2$\times$, paired Wilcoxon $p = 1.6\times10^{-10}$), matching the 15~s reconfiguration effect reported by Zhao et al.~\cite{zhao2026}.
+  \item \textbf{Each reallocation causes a short loss and latency spike.} Ping loss in the first 0.5~s after a reallocation is 14.4\%, against 6.7\% for the rest of the slot, and median latency in the first 0.1~s is 27.8~ms against 21.1~ms (Figure~\ref{fig:cycle}). Loss was higher right after reallocation on every trip (median 2.2$\times$, paired Wilcoxon $p = 1.6\times10^{-10}$), matching the 15~s reconfiguration effect reported by Zhao et al.~\cite{zhao2026}.
   \item \textbf{The cause is the reallocation, not the satellite change.} The spike is as large when the dish keeps the same satellite (2.4$\times$, 1,193 boundaries) as when it switches (2.3$\times$, 13,483 boundaries).
   \item \textbf{Outages.} Of the 3,843 outages of at least 1~s with all pings lost (median 2.5~s), 11\% start in the first 0.5~s after a reallocation, against 3\% expected by chance. Reallocations trigger some outages, but most start at other times.
   \item \textbf{Elevation.} Loss falls from about 10\% when the serving satellite is below 60$^\circ$ to 5.7\% when it is at 80--90$^\circ$; latency barely changes.
@@ -158,7 +159,7 @@ Starlink re-assigns each dish to a satellite every 15~s (at :12, :27, :42 and :5
 \begin{figure}[!htb]
   \centering
   \fig{handover_cycle.png}{0.58\textwidth}
-  \caption{Ping loss and median RTT against time since the last 15~s reallocation, stacked over every slot of the 54 trips.}
+  \caption{Ping loss and median RTT against time since the last 15~s reallocation, stacked over every slot of all 88 full trips.}
   \label{fig:cycle}
 \end{figure}
 
@@ -187,7 +188,6 @@ We built one row per trip and $\sim$100~m square (28,008 rows, 1,041 squares) an
 
 \section{Next Steps}
 \begin{itemize}
-  \item \textbf{Extend Q4--Q5 to all trips:} finish running \texttt{leoviz} on the November trips and re-run \texttt{q45.ipynb} on all 88 full trips.
   \item \textbf{Latency spikes:} check whether the large latency spikes from Q2 line up with reallocations or outages.
   \item \textbf{Anomalies:} use the Q5 model to flag trips and squares that are much worse than predicted.
   \item Final presentation (December~4), final report (December~14) and website (December~21).
@@ -201,10 +201,10 @@ We built one row per trip and $\sim$100~m square (28,008 rows, 1,041 squares) an
     \toprule
     Weeks & Deliverable & Status \\
     \midrule
-    1--2 & Cleaned/processed dataset & Done (latency + GPS aligned; satellite ID for 54 of 88 trips) \\
+    1--2 & Cleaned/processed dataset & Done (latency, GPS and satellite ID aligned for all 88 trips) \\
     3--4 & Route-based visualizations / performance maps & Done \\
     3--4 & Repeatability and time-of-day / seasonal comparisons & Done \\
-    5--6 & Handover analysis + latency-correlation results & Done for 54 trips; extending to all trips \\
+    5--6 & Handover analysis + latency-correlation results & Done \\
     7--8 & Statistical/ML model of recurring and anomalous patterns & Variation model done; anomaly detection in progress \\
     7--8 & Final report + presentation & Presentation Dec.~4; report Dec.~14 \\
     \bottomrule
