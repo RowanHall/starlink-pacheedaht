@@ -153,7 +153,7 @@ Starlink re-assigns each dish to a satellite every 15~s (at :12, :27, :42 and :5
   \item \textbf{Outages.} Of the 3,843 outages of at least 1~s with all pings lost (median 2.5~s), 11\% start in the first 0.5~s after a reallocation, against 3\% expected by chance. Reallocations trigger some outages, but most start at other times.
   \item \textbf{Elevation.} Loss falls from about 10\% when the serving satellite is below 60$^\circ$ to 5.7\% when it is at 80--90$^\circ$; latency barely changes.
 \end{itemize}
-\textbf{Limitations.} Satellite identification works better while the bus is moving through tree cover, so identified seconds have more loss than unidentified ones (9.1\% vs.\ 2.1\%). The small rise just before 15~s in Figure~\ref{fig:cycle} is likely the same spike shifted by a $\sim$0.1~s clock offset between the logger and Starlink's schedule.
+\textbf{Limitations.} Satellite identification works better while the bus is moving (average 42 vs.\ 30~km/h), and identified seconds have more loss than unidentified ones (9.1\% vs.\ 2.1\%), so the identified seconds are not a random sample of the trip. The small rise just before 15~s in Figure~\ref{fig:cycle} is likely the same spike shifted by a $\sim$0.1~s clock offset between the logger and Starlink's schedule.
 
 \begin{figure}[!htb]
   \centering
