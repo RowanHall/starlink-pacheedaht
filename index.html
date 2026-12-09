@@ -250,7 +250,8 @@
 
       <nav class="links">
         <a href="https://github.com/RowanHall/starlink-pacheedaht">GitHub repo</a>
-        <a href="https://github.com/RowanHall/starlink-pacheedaht/blob/main/explore.ipynb">Analysis notebook</a>
+        <a href="https://github.com/RowanHall/starlink-pacheedaht/blob/main/q123.ipynb">Q1&ndash;3 notebook</a>
+        <a href="https://github.com/RowanHall/starlink-pacheedaht/blob/main/q45.ipynb">Q4&ndash;5 notebook</a>
         <a href="https://github.com/RowanHall/starlink-pacheedaht/blob/main/logbook.md">Logbook</a>
       </nav>
     </header>
@@ -268,54 +269,61 @@
     <section id="dataset">
       <h2>2. Dataset</h2>
       <p>
-        Our data comes from a Starlink dish mounted on a school bus that runs along Highway 14 between Port Renfrew and Sooke on Vancouver Island. The bus drives the same route twice per school day, once in the morning and once in the afternoon, and each trip takes a little over two hours. Collection began on September 9, 2026 and is still ongoing; we pull the data from the bucket with <code>rclone</code>.
+        Our data comes from a Starlink dish mounted on a school bus that runs along Highway 14 between Port Renfrew and Sooke on Vancouver Island. The bus drives the same route twice per school day: eastbound in the morning and westbound in the afternoon. Each trip takes a little over two hours. We use the data collected from September 9 to November 27, 2026, pulled from the project bucket with <code>rclone</code>.
       </p>
       <p>A logger on the bus saves data in 30-minute chunks, grouped into one session per trip. It records:</p>
       <ul>
         <li><strong>Dish status</strong> (about twice a second): latency to the Starlink PoP, ping drop rate, throughput, signal quality, dish orientation, and whether the dish is obstructed.</li>
         <li><strong>GPS</strong> (about twice a second): the bus's position.</li>
         <li><strong>Outages</strong>: each time the dish loses connection, with a cause and a duration.</li>
-        <li><strong>High-rate pings</strong>: one ping every 10&nbsp;ms, for a finer view of latency and loss.</li>
+        <li><strong>High-rate pings</strong>: one ping every 10&nbsp;ms to the Starlink gateway, for a finer view of latency and loss.</li>
+        <li><strong>Obstruction maps and satellite orbits (TLEs)</strong>, which we use to work out which satellite the dish was connected to.</li>
       </ul>
       <p>
-        Because the route is held constant over a hundred-plus trips with different days, weather and loads, the dataset acts as a natural controlled experiment.
+        Of the 144 sessions, we keep the 88 trips longer than 60 minutes. Shorter sessions are things like depot runs, service stops or charter use. Because the route stays the same over all these trips, with different days, weather and loads, the dataset acts as a natural controlled experiment.
       </p>
     </section>
 
     <section id="questions">
       <h2>3. Research Questions</h2>
       <ol>
-        <li>
-          <strong>Route hotspots.</strong> How does latency vary along the route, and are there locations with consistently high latency or degraded performance? <span class="status">(answered for Sept 9 &ndash; Nov 27, see &sect;5)</span>
-        </li>
-        <li>
-          <strong>Repeatability.</strong> Are performance patterns repeatable across different days when the bus passes the same locations? Does this differ between morning and afternoon runs, or between dry and rainy days? <span class="status">(in progress)</span>
-        </li>
-        <li>
-          <strong>Satellite handovers.</strong> How often do satellite handovers line up with latency spikes or dropouts, and are those handovers scheduled or forced by obstructions? <span class="status">(planned)</span>
-        </li>
+        <li><strong>Route hotspots.</strong> How does latency vary along the route, and are there locations with consistently high latency or degraded performance?</li>
+        <li><strong>Repeatability.</strong> Are performance patterns repeatable across different days when the bus passes the same locations?</li>
+        <li><strong>Direction and time.</strong> How does performance differ between the outbound and return trips, or across times of day, days of the week and seasons?</li>
+        <li><strong>Satellite switching.</strong> How often does the terminal switch between satellites, and how are handovers related to changes in latency or temporary loss of connection?</li>
+        <li><strong>Explaining the variation.</strong> How much of the variation in performance can be explained by location, obstructions or satellite association, and what else may contribute?</li>
       </ol>
+      <p class="status">All five questions are answered below for the 88 full trips (Sept 9 &ndash; Nov 27).</p>
     </section>
 
     <section id="method">
       <h2>4. Method</h2>
       <p>
-        All analysis is in <a href="https://github.com/RowanHall/starlink-pacheedaht/blob/main/explore.ipynb"><code>explore.ipynb</code></a> and uses <code>pandas</code> and <code>matplotlib</code>.
+        Questions 1&ndash;3 are in <a href="https://github.com/RowanHall/starlink-pacheedaht/blob/main/q123.ipynb"><code>q123.ipynb</code></a> and Questions 4&ndash;5 are in <a href="https://github.com/RowanHall/starlink-pacheedaht/blob/main/q45.ipynb"><code>q45.ipynb</code></a>.
       </p>
+      <h3>Questions 1&ndash;3</h3>
       <ol>
-        <li><strong>Load a trip.</strong> For each session folder, stack the GPS (<code>GRPC_LOCATION</code>) and dish status (<code>GRPC_STATUS</code>) CSVs from every 30-minute chunk and parse the timestamps.</li>
+        <li><strong>Load a trip.</strong> For each session, stack the GPS (<code>GRPC_LOCATION</code>) and dish status (<code>GRPC_STATUS</code>) CSVs from every 30-minute chunk and parse the timestamps.</li>
         <li><strong>Attach positions.</strong> Use <code>pd.merge_asof</code> to give every status reading the GPS position nearest in time (within 1&nbsp;s).</li>
-        <li><strong>Keep full trips.</strong> Load every session from Sept 9 to Nov 27 (144 sessions, about 1.5 million readings) and keep only the 88 trips longer than 60 minutes. Shorter sessions are things like depot runs, service stops or charter use.</li>
-        <li><strong>Grid the route.</strong> Round positions to 3 decimal places (squares of roughly 100&nbsp;m) and average ping drop rate and latency over every reading from every trip in each square.</li>
+        <li><strong>Grid the route.</strong> Round positions to 3 decimal places (squares of roughly 100&nbsp;m) and average drop rate and latency in each square.</li>
+        <li><strong>Repeatability.</strong> Split the trips into two halves, compute each square's value from each half, and correlate the two.</li>
+        <li><strong>Comparisons.</strong> Summarize each trip, then compare morning vs. afternoon trips (t-test), weekdays and months.</li>
+      </ol>
+      <h3>Questions 4&ndash;5</h3>
+      <ol>
+        <li><strong>Find the serving satellite.</strong> Run LEOViz (<code>process identify</code>) on each chunk. It matches the dish's obstruction map against satellite orbits to estimate which satellite the dish used for each second. We identify a satellite for 90% of seconds.</li>
+        <li><strong>Reallocation slots.</strong> Starlink reassigns satellites on a fixed 15&nbsp;s schedule (at :12, :27, :42 and :57 seconds past each minute). We label each boundary as a switch or as the dish keeping the same satellite.</li>
+        <li><strong>Loss around boundaries.</strong> Using the 10&nbsp;ms pings, compare loss and round-trip time just after each boundary with the rest of the slot (paired Wilcoxon test across trips).</li>
+        <li><strong>Explaining the variation.</strong> Predict loss for each trip in each ~100&nbsp;m square from location, obstruction, satellite (e.g. elevation) and other features (time, direction, speed, signal). Models are tested on held-out trips (5-fold, grouped by trip). The location feature is computed from the training trips only.</li>
       </ol>
     </section>
 
     <section id="results">
-      <h2>5. Results So Far</h2>
+      <h2>5. Results</h2>
 
-      <h3>A single trip: November 23 morning</h3>
+      <h3>Q1: Route hotspots</h3>
       <p>
-        We first worked through one full morning trip. The dish reported being obstructed only 0.6% of the time, yet 5.1% of pings were dropped. Most packet loss therefore happens while the dish does <em>not</em> report an obstruction, so obstruction alone does not explain the loss. Both obstructions and drops cluster in the stretch east of Port Renfrew (around 48.50&ndash;48.55&deg;N, 124.3&ndash;124.4&deg;W).
+        We first worked through one full morning trip (November 23). The dish reported being obstructed only 0.6% of the time, yet 5.1% of pings were dropped. Most packet loss therefore happens while the dish does <em>not</em> report an obstruction, so obstruction alone does not explain the loss.
       </p>
       <figure>
         <img src="images/obstructions_nov23.png" alt="Route map with obstructed moments marked in red" />
@@ -325,45 +333,120 @@
         <img src="images/droprate_nov23.png" alt="Route map coloured by ping drop rate for November 23" />
         <figcaption>Figure 2: Ping drop rate along the November 23 morning trip. Darker red means more loss.</figcaption>
       </figure>
-
-      <h3>All full trips: September 9 &ndash; November 27</h3>
       <p>
-        Aggregating all 88 full trips gives the same picture as the single trip. Loss is concentrated at the north-western, Port Renfrew end of the route. We checked whether this was just the dish warming up after being powered on by dropping the first 5 minutes of each trip; the map did not change, so the high loss near Port Renfrew is real.
-      </p>
-      <figure>
-        <img src="images/droprate_all.png" alt="Route map of average ping drop rate across all full trips" />
-        <figcaption>Figure 3: Average ping drop rate per ~100&nbsp;m square across all 88 full trips.</figcaption>
-      </figure>
-      <p>
-        Splitting the route at 124.0&deg;W (about Jordan River), where the forested, hilly western section gives way to the more open eastern section, shows a clear difference:
+        Across all 88 full trips, loss is concentrated at the north-western (Port Renfrew) end of the route. Dropping the first 5 minutes of each trip did not change this, so it is not the dish warming up after power-on. Splitting the route at 124.0&deg;W (about Jordan River), where the forested, hilly west gives way to the more open east, shows a clear difference:
       </p>
       <table class="stats">
         <tr><th>Metric (88 full trips)</th><th style="text-align:right">Value</th></tr>
         <tr><td>Average ping drop rate, whole route</td><td class="num">7.6%</td></tr>
         <tr><td>Average ping drop rate, west of 124.0&deg;W</td><td class="num">11.0%</td></tr>
         <tr><td>Average ping drop rate, east of 124.0&deg;W</td><td class="num">3.1%</td></tr>
-        <tr><td>Median latency to PoP</td><td class="num">~21 ms</td></tr>
+        <tr><td>Median latency to PoP</td><td class="num">20.8 ms</td></tr>
         <tr><td>Mean latency to PoP</td><td class="num">30.7 ms</td></tr>
         <tr><td>Per-square average latency (5th&ndash;95th percentile)</td><td class="num">19.1 &ndash; 66.8 ms</td></tr>
       </table>
+      <figure>
+        <img src="images/drop_rate_all_trips.png" alt="Route map of average ping drop rate across all full trips" />
+        <figcaption>Figure 3: Average ping drop rate per ~100&nbsp;m square across all 88 full trips.</figcaption>
+      </figure>
+      <figure>
+        <img src="images/latency_all_trips.png" alt="Route map of average latency across all full trips" />
+        <figcaption>Figure 4: Average latency to the Starlink PoP per ~100&nbsp;m square across all 88 full trips.</figcaption>
+      </figure>
+
+      <h3>Q2: Repeatability</h3>
       <p>
-        Typical latency is about 21&nbsp;ms, but occasional large spikes pull the mean up to about 31&nbsp;ms. The highest-latency squares are around Port Renfrew and along the middle of the route near 124.2&deg;W.
+        We split the trips into two halves and compared each square's values between the halves (1,283 squares). Loss is very repeatable (r&nbsp;=&nbsp;0.92): the same spots are bad on most trips. Median latency is fairly repeatable (r&nbsp;=&nbsp;0.79), but mean latency is not (r&nbsp;=&nbsp;0.41). The typical latency is set by location, but the large spikes are not tied to a place.
       </p>
       <figure>
-        <img src="images/latency_all.png" alt="Route map of average latency across all full trips" />
-        <figcaption>Figure 4: Average latency to the Starlink PoP per ~100&nbsp;m square across all 88 full trips (colour scale clipped to the 5th&ndash;95th percentile).</figcaption>
+        <img src="images/repeatability.png" alt="Scatter plots comparing per-square drop rate and latency between two halves of the trips" />
+        <figcaption>Figure 5: Each dot is one ~100&nbsp;m square, comparing the average from one half of the trips (x) with the other half (y). Left: drop rate. Right: mean latency.</figcaption>
+      </figure>
+
+      <h3>Q3: Direction, time of day, weekday and season</h3>
+      <p>
+        Morning (eastbound) trips lost 6.9% of pings on average, compared with 8.3% for afternoon (westbound) trips (p&nbsp;=&nbsp;1.3&times;10<sup>&minus;6</sup>). Median latency was 20.4 vs. 21.4&nbsp;ms (p&nbsp;=&nbsp;1.3&times;10<sup>&minus;9</sup>). The differences are significant but small. Because direction and time of day always change together on this route, we cannot tell which one causes the difference. Roadside obstructions such as a cliff on one side of the road could affect the two directions differently.
+      </p>
+      <p>
+        Days of the week looked much the same (7.1&ndash;7.9% loss, 20.7&ndash;21.2&nbsp;ms). Loss went down slightly over the term: 8.3% in September, 7.7% in October and 6.9% in November. Most of that drop came from the morning trips (7.6% to 5.7%).
+      </p>
+      <figure>
+        <img src="images/am_pm.png" alt="Box plots of per-trip drop rate and latency for morning and afternoon trips" />
+        <figcaption>Figure 6: Per-trip drop rate (left) and median latency (right) for morning and afternoon trips.</figcaption>
+      </figure>
+      <figure>
+        <img src="images/over_term.png" alt="Per-trip drop rate and latency over the term, morning and afternoon" />
+        <figcaption>Figure 7: Per-trip drop rate and median latency over the term (blue = morning, orange = afternoon).</figcaption>
+      </figure>
+
+      <h3>Q4: Satellite switching</h3>
+      <p>
+        Over 719,249 seconds of driving and 49 million pings (6.6% lost), the dish changed satellite at 67% of the 15&nbsp;s reallocation boundaries. That is about 2.7 switches per minute, and a median of 296 different satellites per trip.
+      </p>
+      <p>
+        In the first 0.5&nbsp;s after a boundary, 14.0% of pings are lost, compared with 6.4% for the rest of the slot. Round-trip time jumps from 21.2 to 27.9&nbsp;ms. This happened on all 88 trips (median 2.2&times; more loss; p&nbsp;=&nbsp;3.7&times;10<sup>&minus;16</sup>).
+      </p>
+      <figure>
+        <img src="images/handover_cycle.png" alt="Ping loss and RTT through the 15 second reallocation cycle" />
+        <figcaption>Figure 8: Ping loss (top) and median round-trip time (bottom) by seconds since the last 15&nbsp;s reallocation, across all full trips.</figcaption>
+      </figure>
+      <p>The spike comes from actually changing the connection:</p>
+      <table class="stats">
+        <tr><th>What happened at the boundary</th><th style="text-align:right">Boundaries</th><th style="text-align:right">Loss, first 0.5 s</th><th style="text-align:right">Loss, rest of slot</th></tr>
+        <tr><td>Switched satellite</td><td class="num">27,945</td><td class="num">19.4%</td><td class="num">8.3%</td></tr>
+        <tr><td>Kept satellite, track continued</td><td class="num">11,303</td><td class="num">1.2%</td><td class="num">1.9%</td></tr>
+        <tr><td>Kept satellite, track restarted</td><td class="num">2,379</td><td class="num">23.3%</td><td class="num">10.4%</td></tr>
+      </table>
+      <p>
+        When the dish simply kept the same satellite, there was no spike. Boundaries where the dish kept its satellite also had much lower loss overall. They are more likely to happen when the sky view is good, so part of this gap may come from conditions rather than from the switch itself.
+      </p>
+      <figure>
+        <img src="images/handover_changed_vs_same.png" alt="Ping loss through the 15 second cycle by boundary type" />
+        <figcaption>Figure 9: Ping loss through the 15&nbsp;s cycle, by what happened at the boundary.</figcaption>
+      </figure>
+      <p>
+        Outages (at least 1&nbsp;s of total loss) are also tied to reallocations. Of 6,110 outages (median 2.3&nbsp;s), 12% started in the first 0.5&nbsp;s of a slot, compared with 3% if they were unrelated to the schedule. Loss also falls steadily as the serving satellite gets higher in the sky: 9.6% below 40&deg; down to 4.1% above 80&deg;.
+      </p>
+      <figure>
+        <img src="images/outage_start_phase.png" alt="Histogram of when outages start within the 15 second cycle" />
+        <figcaption>Figure 10: When outages begin within the 15&nbsp;s cycle. The dashed line is what we would expect if outages were unrelated to reallocations.</figcaption>
+      </figure>
+      <figure>
+        <img src="images/loss_by_elevation.png" alt="Bar chart of ping loss by serving satellite elevation" />
+        <figcaption>Figure 11: Ping loss by elevation of the serving satellite.</figcaption>
+      </figure>
+
+      <h3>Q5: What explains the variation?</h3>
+      <p>
+        We predicted the loss for each trip in each ~100&nbsp;m square (47,453 trip-square pairs) and measured how much of the variation each set of features explains (R&sup2;) on trips the model had not seen.
+      </p>
+      <table class="stats">
+        <tr><th>Features</th><th style="text-align:right">R&sup2; (linear)</th><th style="text-align:right">R&sup2; (boosted trees)</th></tr>
+        <tr><td>Location</td><td class="num">0.379</td><td class="num">0.356</td></tr>
+        <tr><td>+ Obstruction</td><td class="num">0.396</td><td class="num">0.381</td></tr>
+        <tr><td>+ Satellite</td><td class="num">0.402</td><td class="num">0.396</td></tr>
+        <tr><td>+ Other (time, direction, speed, signal)</td><td class="num">0.404</td><td class="num">0.406</td></tr>
+      </table>
+      <p>
+        Location explains most of what can be explained, about 36&ndash;38%. Obstruction, satellite and the other features each add only a little on top of it. Obstruction alone explains more (R&sup2;&nbsp;=&nbsp;0.126), but it mostly overlaps with location. About 60% of the variation is not explained by any of these features. Part of it is tied to the reallocation schedule: the first second after a reallocation is 7% of the pings sent but holds 11% of the lost ones. The rest changes from second to second in a way our features do not capture.
+      </p>
+      <figure>
+        <img src="images/variance_explained.png" alt="Stacked bar of the share of variation in ping loss explained by each feature set" />
+        <figcaption>Figure 12: Share of the variation in ping loss explained by each set of features (boosted trees, tested on held-out trips).</figcaption>
       </figure>
     </section>
 
-    <section id="next">
-      <h2>6. Next Steps</h2>
+    <section id="conclusions">
+      <h2>6. Conclusions and Limitations</h2>
       <ul>
-        <li>Check whether the poor-connection squares are the same trip after trip, and compare morning versus afternoon runs (Question 2).</li>
-        <li>Add historical weather records to compare dry and rainy days.</li>
-        <li>Identify satellite handovers and measure loss and latency around each one (Question 3).</li>
-        <li>Build a simple model of expected loss per route segment and flag unusual trips.</li>
-        <li>Final presentation and report.</li>
+        <li><strong>Where you are matters most.</strong> The western, forested half of the route loses about 3.5 times as many pings as the eastern half, and the bad spots are the same from trip to trip.</li>
+        <li><strong>Satellite switching causes short, regular spikes.</strong> The dish switches about every 22 seconds, and each switch brings a short burst of loss and latency on every trip.</li>
+        <li><strong>Time effects are small.</strong> Morning vs. afternoon, weekday and month differences are real but no more than about 1.5 percentage points of loss.</li>
+        <li><strong>Most variation is still unexplained.</strong> Location, obstruction, satellite and timing explain about 40% of it.</li>
       </ul>
+      <p>
+        <strong>Limitations.</strong> Direction and time of day always change together on this route, so we cannot tell them apart. The serving satellite is an estimate and is missing for about 10% of seconds. Seconds without an identified satellite were not a random sample: they had lower loss (4.4% vs. 6.9%). The data covers one route over one fall term, so weather and seasonal effects are limited.
+      </p>
     </section>
 
     <section id="references">
