@@ -6,7 +6,7 @@ A CSC 466 research project measuring how a Starlink dish on a school bus perform
 
 **Team:** Jasper McLennan, Rowan Hall
 **Course:** CSC 466, University of Victoria, Fall 2026
-**Supervisor:** Jinwei Zhao
+**Prof. / Supervisor:** Dr. Pan / Jinwei Zhao
 
 ## Status (December 9, 2026)
 
