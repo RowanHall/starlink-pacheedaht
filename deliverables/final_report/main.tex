@@ -1,0 +1,577 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{enumitem}
+\setlist{itemsep=1pt,topsep=3pt}
+\usepackage{titling}
+\setlength{\droptitle}{-4em}
+\usepackage[T1]{fontenc}
+\usepackage{graphicx}
+\graphicspath{{figures/}}
+\usepackage{float}
+\usepackage{booktabs}
+\usepackage{url}
+\usepackage{caption}
+\captionsetup{font=small}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\hypersetup{colorlinks=true,linkcolor=black,citecolor=black,urlcolor=blue}
+
+% ---------------------------------------------------------------
+% Writing notes. Every \note box is a reminder for us, NOT report text.
+% Delete all of them before submitting (search for "\note").
+% Set \shownotesfalse to hide them all and check the page count.
+\newif\ifshownotes \shownotesfalse
+\newcommand{\note}[1]{\ifshownotes\par\noindent\colorbox{yellow!20}{\parbox{\dimexpr\linewidth-2\fboxsep}{\small\sffamily #1}}\par\medskip\fi}
+\newcommand{\rowan}[1]{\ifshownotes\par\noindent\colorbox{blue!10}{\parbox{\dimexpr\linewidth-2\fboxsep}{\small\sffamily\textbf{ROWAN:} #1}}\par\medskip\fi}
+
+% Figures: missing files show a placeholder box instead of breaking the build.
+\newcommand{\fig}[2]{\IfFileExists{figures/#1}{\includegraphics[width=#2]{#1}}{\fbox{\parbox{0.8\textwidth}{\centering\vspace{1cm}[missing \detokenize{#1}]\vspace{1cm}}}}}
+% ---------------------------------------------------------------
+
+\title{\textbf{Mobile Starlink Performance over a Recurring Route:\\ A School Bus on Highway 14}}
+\author{
+  \textbf{Jasper McLennan (V01014572)}\\
+  \small \texttt{jasper.mclennan@gmail.com}
+  \and
+  \textbf{Rowan Hall (V01041357)}\\
+  \small \texttt{rowancedarhall@gmail.com }\\[-0.5em]
+  \and
+  \small Department of Computer Science, University of Victoria
+}
+\date{\vspace{-1em}CSC 466 Final Report \quad December 14, 2026}
+
+\begin{document}
+\maketitle
+
+
+
+% ===============================================================
+\begin{abstract}
+Mobile Starlink terminals often see latency spikes, packet loss and short dropouts, but it is unclear whether these come from the location, from satellite handovers, or from day-to-day conditions. We used data from a Starlink dish on a school bus that drives the same 84~km route between Port Renfrew and Sooke twice every school day. Over 88 full trips from September to November 2026, we combined dish status, GPS, 10~ms pings and estimates of the serving satellite. We found that the dish's reported drop rate is concentrated in the forested western half (11.0\% compared to 3.1\% in the east), and that the same places are bad across two random halves of the trips ($r = 0.92$). Differences between morning and afternoon, weekdays and months were small. In the half second after a 15~s satellite reallocation, ping loss was 14.0\% compared to 6.4\% for the rest of the slot, and it was higher on every trip. Location explains about 36 to 38\% of the variation in ping loss, obstruction, satellite and other factors add only about 2.5 to 5 percentage points, and almost none of the remaining 59\% is a constant shift between days. Because poor performance repeats in the same places, networks and applications could prepare for it in advance.
+\end{abstract}
+
+% ===============================================================
+\section{Introduction}
+
+Low Earth Orbit (LEO) satellite networks like Starlink offer broadband connectivity almost anywhere, but their
+real world performance changes quite a bit once the terminal starts moving. Mobile terminals are now found
+mounted on buses, service vehicles, boats, and RVs, where users expect stable internet for navigation, telemetry,
+or remote work. However, vehicular deployments frequently suffer from sudden latency spikes, poor throughput,
+and brief connection dropouts. The underlying causes of these mobile performance drops are not yet fully understood or explored. When a vehicle is in motion, network reliability depends on a mix of overhead obstacles (such as tree canopies, terrain cuts, and overpasses) and rapid orbital dynamics, where terminals must switch beams or satellites every few seconds. Because existing studies look at isolated drives and varied routes, it is difficult to determine whether a bad connection is
+an unavoidable spot on the road, an inefficient satellite handover, or bad weather. Understanding where and why
+these dropouts occur is essential for setting realistic Quality of Service (QoS) expectations, planning routes with
+reliable connection, and designing smarter handover protocols for mobile satellite systems.
+
+
+Today, a gap in research and understanding exists between Starlink performance and route conditions. Studies so far use varied routes or one-off drives, so it can't be determined whether a poorly performing spot is due to the geographical location, a handover, or that specific day's weather conditions ~\cite{laniewski2024,laniewski2025,zhao2026}. Our approach was thus to examine the same 84 km route, twice daily, across 88 full trips. This allows us to fix location to a set of constant values, and observe performance while direction, time, and satellite configurations change. 
+
+Our findings in brief indicate that there are identifiable problem spots along the route that cause poor performance in both loss and latency, and that these spots are consistent across days. We also found that performance of the Starlink dish is affected by time and direction, albeit less significantly than due to the aforementioned problem spots. Additionally, we found that loss roughly doubles in the half second after each 15-second satellite reallocation, on every trip in our dataset, and that location explains about 36 to 38\% of the variation in loss, far more than obstruction, satellite or other factors.
+
+
+Section 2 of this paper covers Background and Related Work, Section 3 covers our Research Questions, Section 4 the Dataset, Section 5 our Methodology, Section 6 the Results, Sections 7, 8, and 9, cover the Discussion, Limitations, and Future Work, respectively, and Section 10 holds our Conclusions.
+\note{Owner: Jasper. About 1--1.5 pages, 5 paragraphs. Paragraphs 1--3 are mostly your proposal text (Teams post, Oct 2) -- reuse and tighten.
+\begin{enumerate}
+
+
+\item \textbf{The problem.} Once the terminal moves, performance drops: latency spikes, loss, short dropouts. Two kinds of causes: on the ground (tree canopy, hills, terrain cuts) and in the sky (the terminal is reassigned to a different satellite every 15~s). Why it matters: realistic QoS expectations, route planning, better handover design.
+\item \textbf{The gap.} Existing mobile studies (cite Laniewski et al.~\cite{laniewski2024,laniewski2025}, Zhao et al.~\cite{zhao2026}) look at single drives or drives over different roads. With one pass through a place you cannot tell if loss there is the place, a handover that happened to land there, or that day's conditions.
+\item \textbf{Our approach.} A school bus drives the same 84~km route on Highway 14 (Port Renfrew $\leftrightarrow$ Sooke) twice every school day. Over 88 full trips the location is held fixed while time, direction, satellites and conditions change -- a natural repeated experiment. State the five questions in one line each or refer to Section~\ref{sec:questions}.
+\item \textbf{Findings in brief + roadmap.} 3--4 bullets with the headline results (same as the abstract), then one sentence: "Section 2 covers background, Section 4 the dataset, ...".
+
+
+\end{enumerate}}
+
+% ===============================================================
+\section{Background and Related Work}
+
+\subsection{How Starlink Works}
+Starlink provides internet access through a large constellation of low Earth orbit (LEO) satellites, orbiting at roughly 550~km above the Earth. A user's dish sends its traffic up to a satellite overhead, which relays it down to a ground station, also called a gateway. From there, traffic reaches a Starlink point of presence (PoP), where it joins the wider internet. Because these satellites are so low, they move quickly across the sky and are only visible to a given dish for a few minutes at a time. As a result, Starlink reassigns each dish to a satellite on a fixed 15-second schedule, which can cause brief changes in performance as the connection moves from one satellite to another~\cite{zhao2026}. The dish also reports its own status, including latency to the PoP, ping drop rate and whether it is obstructed, through a gRPC interface, which is what the logger on our bus actually records.
+
+\subsection{Related Work}
+
+While stationary Starlink performance has been studied extensively, performance while the dish is moving has only recently received attention. Laniewski et al. took one of the first looks at mobile Starlink performance, mounting a dish on a car and measuring throughput, round-trip time, packet loss and power consumption while driving in a city in Germany over two months in early 2024~\cite{laniewski2024}. They found that mobile performance was significantly worse than stationary performance measured nearby. In a follow-up study, Laniewski et al. took a more comprehensive look, asking how mobile performance differs across regions of the world, how it compares to stationary use, and how obstructions affect it~\cite{laniewski2025}.
+
+Zhao et al. studied Starlink under vehicular mobility in more detail, driving about 500~km across rural, suburban, urban and highway areas in the midwestern United States~\cite{zhao2026}. They developed a method for identifying which satellite a moving dish is connected to, and found that when the link degrades, the dish can make several attempts to switch to different satellites, which can stretch a handover beyond the usual 15-second interval ~\cite{zhao2026}. They used the dish's diagnostic data and connected-satellite information to explain the performance drops seen while moving.
+
+Our work differs from these studies in that we observe the same fixed route many times, rather than varied routes and driving conditions. With 88 full trips along our Highway 14 route, we can hold the location constant while time, direction and the satellites in use change, which allows us to test whether poor performance is tied to specific places (Q1, Q2), how it changes with time (Q3), and how much of it can be explained by location compared to other factors (Q5). Our data also comes from a real deployment, a school bus in normal daily service, rather than a planned measurement drive.
+
+
+\note{Owner: Jasper (Rowan has no time). About 1 page, 3 paragraphs. Skim each paper's abstract and intro again so what you say is accurate.
+\begin{enumerate}
+\item \textbf{How Starlink works, as much as we need.} Dish $\rightarrow$ satellite $\rightarrow$ ground gateway $\rightarrow$ point of presence (PoP). Satellites move fast, so each dish is reassigned on a global 15~s schedule (at :12, :27, :42, :57 past the minute); Zhao et al.~\cite{zhao2026} describe this. The dish reports status (latency to PoP, drop rate, obstruction) through a gRPC interface, which is what our logger records.
+\item \textbf{Mobile Starlink measurements.} Laniewski et al.~\cite{laniewski2024,laniewski2025}: measurement drives with mobile Starlink in Europe. Say in 1--2 sentences what they measured and found (from their abstracts). Zhao et al.~\cite{zhao2026}: vehicular mobility and dynamic beam switching, including the 15~s reconfiguration effect that Q4 tests on our data.
+\item \textbf{How we differ.} Those studies cover many roads, usually once each. Ours is one road, 88 times, so we can separate place from time and test repeatability (Q2) and the share explained by location (Q5). Our data also comes from a real deployment (a school bus in normal service), not a planned test drive.
+\end{enumerate}
+Optional: Jinwei's two queuing papers (IMC'26, SIGCOMM'26; links in the 10/2 Teams thread). Only cite them if you say something specific; full citations from the ACM DL.}
+
+% ===============================================================
+\section{Research Questions}\label{sec:questions}
+
+The questions our research for this project included followed those posed to us in the project proposal provided by the course teaching team, and are as follows:
+
+\begin{enumerate}[label=\textbf{Q\arabic*.}]
+  \item How does latency vary along the route, and are there locations with consistently high latency or degraded performance?
+  \item Are performance patterns repeatable across different days when the bus passes the same locations?
+  \item How does performance differ between the outbound and return trips, or across times of day, days of the week and seasons?
+  \item How frequently does the terminal switch between satellites, and how are satellite handovers related to changes in latency or temporary connectivity degradation?
+  \item To what extent can the observed variation in performance be explained by location, obstructions or satellite association, and what other factors may contribute?
+\end{enumerate}
+
+Jasper led Research Question 1, Research Question 2, and Research Question 3. Rowan led Research Question 4 and Research Question 5.
+
+\note{TA's questions, word for word -- keep as is. Add one sentence after the list: "Jasper McLennan led Q1--Q3 and Rowan Hall led Q4--Q5."}
+
+% ===============================================================
+\section{Dataset}
+
+To introduce our dataset, we will first outline the setup used for data collection. To begin, a  Starlink dish is mounted on a school bus that runs on Highway 14 between Port Renfrew
+and Sooke on Vancouver Island, Canada. This route is about 84 km long, and has a drive time a little over 2 hours. The bus takes the morning trip eastbound, from Port Renfrew to Sooke, and the afternoon trip westbound, every school day. The morning and afternoon trips follow the same road, and have similar departure and arrival times for all trips due to the bus's purpose in ferrying students to and from school each day. On the bus, there is a logger that continuously records dish status, GPS position, an outage log, event log, satellite orbit data, obstruction maps, and pings to the Starlink gateway and onboard router. These are detailed further below:
+
+\begin{itemize}
+  \item \textbf{Dish status} (\texttt{GRPC\_STATUS}): recorded about twice a second, this includes the latency to the Starlink PoP, the ping drop rate, whether the dish is obstructed, and signal quality (SNR). This is the main data source for Research Questions 1 to 3.
+  \item \textbf{GPS position} (\texttt{GRPC\_LOCATION}): also recorded about twice a second, this gives the bus's location, and is used in every research question to place performance along the route.
+  \item \textbf{Outage and event logs} (\texttt{GRPC\_OUTAGES}, \texttt{GRPC\_EVENTS}): these record each time the dish loses its connection, along with the cause and duration, as well as other events the dish reports. 
+  \item \textbf{Pings}: the logger sends a ping every 10~ms to both the Starlink gateway and the router on the bus. The router pings had 0\% loss, so any loss we see happens between the dish and the Starlink PoP. These pings are used for Research Questions 4 and 5.
+  \item \textbf{Obstruction maps and satellite orbit data}: obstruction maps, saved every 15~s, show which parts of the sky the dish can see, and the orbit data (TLEs) gives the position of each satellite. Together, these are used to estimate which satellite the dish is connected to for Research Questions 4 and 5.
+\end{itemize}
+
+
+This data is all saved in 30 minute segments, which in turn are stored in one session per trip. This recording process begins as soon as the system is powered, which in practice is whenever the bus is running. As outlined in the list above, for Research Questions Q1, Q2, and Q3, we only use the dish status and GPS files. All data and setup instructions were provided by course TA Jinwei Zhao. The first useful item we can construct from our data, and an excellent illustration to frame the remaining sections of this paper, is the route map the bus takes, as seen in Figure~\ref{fig:route}. This figure was constructed by plotting our saved GPS co-ordinates for the morning trip of November 23, 2026, and should be kept in mind as we discuss how the performance of the Starlink system onboard varies as the bus travels. The route seen goes from forested, hilly terrain in the west to a more open coastline in the east.
+
+The data we used runs from September 9 to November 27, 2026, and includes 499 chunks, which is about 2 GB compressed. This dataset was downloaded from the project bucket with \texttt{rclone}, as outlined by course TA Jinwei Zhao. Across all of this data, we cover 144 trip sessions, and roughly 1.5 million status readings.
+
+
+Once our data was obtained, it of course needed to be cleaned and filtered. The first step we took in doing so was to keep only the trips that were longer than 60 minutes. Since the logging system starts up upon the startup of the bus, our data initially contained logs of shorter trips that are assumed to be depot runs, service stops, and private charter use outside of school route hours. The result of this was 88 trips over our 60 minute cutoff. While loading the sessions, issues arose with timestamps in mixed formats, rows with missing timestamps (that were dropped) or GPS data, an empty session (which we omitted). The outage logs also repeated across chunks, so these must be  de-duplicated before use. These issues were dealt with accordingly. Since the \texttt{merge\_asof} function was used during our analysis, we had to ensure against any rows with missing timestamps.
+
+\note{Owner: Jasper. About 1--1.5 pages, 4 paragraphs plus the route map.
+\begin{enumerate}
+\item \textbf{The setup.} A Starlink dish is mounted on a school bus that runs on Highway 14 between Port Renfrew and Sooke on Vancouver Island (about 84~km, a little over 2~h). Morning trip eastbound (Port Renfrew $\rightarrow$ Sooke), afternoon trip westbound, every school day. A logger on the bus records continuously; the data and setup are from Jinwei Zhao. Point to Figure~\ref{fig:route}. Mention the route goes from forested, hilly terrain in the west to more open coast in the east -- this matters for Q1.
+\item \textbf{What is recorded.} Data is saved in 30-minute chunks, grouped into one session per trip. Each chunk has (good as a short list):
+  \begin{itemize}
+  \item \texttt{GRPC\_STATUS}, about twice a second: latency to PoP, ping drop rate, obstructed flag, SNR, etc. $\rightarrow$ Q1--Q3.
+  \item \texttt{GRPC\_LOCATION}, about twice a second: GPS position $\rightarrow$ all questions.
+  \item \texttt{GRPC\_OUTAGES}: each loss of connection with cause and duration.
+  \item 10~ms pings to the Starlink gateway and to the router on the bus $\rightarrow$ Q4--Q5. Router hop had 0\% loss, so all loss is between the dish and the PoP (your reply to Antonio, 11/22).
+  \item Obstruction maps (every 15~s) and satellite orbit data (TLEs) $\rightarrow$ satellite identification for Q4--Q5.
+  \end{itemize}
+\item \textbf{Size and period.} September~9 to November~27, 2026: 499 chunks, about 2~GB compressed, downloaded from the project bucket with \texttt{rclone}. 144 sessions, about 1.5 million status readings.
+\item \textbf{Cleaning and filtering.} Kept the 88 sessions longer than 60 minutes (shorter ones are depot runs, service stops, charter use). Problems hit and how they were fixed: timestamps in mixed formats (parsed as ISO~8601 in UTC); rows with missing timestamps or GPS (dropped); one empty session (skipped); outage logs repeated across chunks (de-duplicated). One sentence on why this matters: without it, \texttt{merge\_asof} fails or trips get double-counted.
+\end{enumerate}}
+
+\begin{figure}[H]
+  \centering
+  \fig{route.png}{0.6\textwidth}
+  \caption{The bus route along Highway 14 as taken on November 23, 2026. The Westernmost (leftmost) point of the route is Port Renfrew, and the Easternmost (rightmost) point of the route is Sooke. At 124.0$^\circ$W is Jordan River, which will later on provide a natural separation point in the route.  \note{Rewrite caption: say this is one trip's GPS track, which end is Port Renfrew (west) and Sooke (east), and roughly where 124.0$^\circ$W / Jordan River is.}}
+  \label{fig:route}
+\end{figure}
+
+% ===============================================================
+\section{Methodology}
+
+\subsection{Research Questions: Q1, Q2, Q3}\label{sec:method123}
+
+This section describes how we built the route maps, measured repeatability, and compared trips across time for Research Questions Q1 to Q3. All analysis for Research Questions Q1 to Q3 was done in Python using \texttt{pandas}, \texttt{matplotlib}, \texttt{glob} and \texttt{scipy}, and is available in \texttt{q123.ipynb} in our GitHub repository\footnote{\url{https://github.com/RowanHall/starlink-pacheedaht}}. Our process follows the steps outlined below:
+
+\begin{enumerate}
+  \item \textbf{Loading a trip.} Since each trip is split across several 30-minute chunks, we first combine the dish status (\texttt{GRPC\_STATUS}) and GPS (\texttt{GRPC\_LOCATION}) files from every chunk in a session into a single table for that trip. All timestamps are converted to UTC so that readings from different files can be compared directly.
+
+  \item \textbf{Attaching positions to readings.} The dish status and GPS logs are not recorded at exactly the same moments, so each status reading needs to be matched to a location. We use \texttt{pd.merge\_asof} to give every status reading the GPS position closest to it in time, as long as the two are within 1 s of each other. This lets us place each measurement of latency and drop rate at a point along the route.
+
+  \item \textbf{Summarizing each trip.} To compare trips with each other, we reduce each trip to a few summary values: its start and end time, average ping drop rate, the fraction of time the dish reported an obstruction, and median latency. We convert the start time to Pacific time to label each trip as a morning or afternoon run, and keep only the 88 trips longer than 60 minutes, as described in Section 4.
+
+  \item \textbf{Dividing the route into squares.} To compare the same area across different trips, we round each latitude and longitude to three decimal places, which divides the route into squares of roughly 100~m. We then average the drop rate and latency of every reading that falls in each square, across all trips. We chose this size because it is small enough to show individual problem spots, but large enough that most squares receive readings on most trips.
+
+  \item \textbf{Splitting the route into west and east.} We split the route at 124.0$^\circ$W, near Jordan River, where the forested and hilly western section gives way to the more open coast in the east. This lets us compare the two types of terrain directly.
+
+  \item \textbf{Checking for a warm-up effect.} Since every morning trip starts at Port Renfrew right after the system powers on, high loss near Port Renfrew could simply be the dish starting up. To check this, we repeat the route maps with the first 5 minutes of each trip removed. Doing so did not vary our results.
+
+  \item \textbf{Measuring repeatability (Q2).} To test whether the same places are bad on different days, we randomly split the 88 trips into two halves and compute each square's average drop rate and latency separately from each half. We then calculate the correlation ($r$) between the two halves across the 1,283 squares that appear in both. If performance is tied to the location, the two halves should closely agree.
+
+  \item \textbf{Comparing times (Q3).} Using the per-trip summary values, we compare morning and afternoon trips with a two-sample t-test (\texttt{scipy.stats.ttest\_ind}), and compare average values across days of the week and months.
+\end{enumerate}
+
+For our measurements, we report ping drop rate as an average, since each reading is already a fraction of pings lost. For latency, we report both the median and the mean, since rare but very large latency spikes pull the mean well above the typical value (20.8~ms median vs.\ 30.7~ms mean across all trips).
+
+\subsection{Research Questions: Q4, Q5}\label{sec:method45}
+
+This section describes how we identified the serving satellite, measured what happens around each satellite reallocation, and modelled the variation in loss for Research Questions Q4 and Q5. All analysis for Research Questions Q4 and Q5 was done in Python using \texttt{pandas}, \texttt{numpy}, \texttt{scipy} and \texttt{scikit-learn}, and is available in \texttt{q45.ipynb} in our GitHub repository. We use the same 88 full trips as Q1 to Q3, which make up 437 thirty-minute chunks, 719,249 seconds of data, and 49.0 million pings to the Starlink gateway. Our process follows the steps outlined below:
+
+\begin{enumerate}
+  \item \textbf{Measuring loss with the 10~ms pings.} The dish's drop rate is a per-second figure, which is too coarse to see what happens around a satellite change, so we use the 10~ms pings to the Starlink gateway instead. A ping with a reply gives a round-trip time (RTT), and a ping with no reply is counted as lost. Since the ping sequence number wraps back to 0 after 65,535, we un-wrap it so that every ping can be told apart. We then group the pings into 0.1~s bins, which we use for the reallocation and outage analysis, and 1~s bins, which we use for the elevation analysis and Q5. Each second is given the dish status and GPS position in the same way as in Section~\ref{sec:method123}.
+
+  \item \textbf{Identifying the serving satellite.} The dish does not report which satellite it is using, so we estimate it with LEOViz\footnote{\url{https://github.com/clarkzjw/leoviz}}. LEOViz compares the dish's obstruction map, which traces the path of the satellite the dish is pointed at across the sky, with the positions of all Starlink satellites from the orbit data (TLEs), and reports the satellite tracks that match best. LEOViz gave no satellite identification for 11 of the 437 chunks. We still use the pings, status and GPS from these chunks, with the satellite marked as unknown.
+
+  \item \textbf{Assigning a satellite to each 15~s slot.} Starlink reassigns every dish to a satellite at :12, :27, :42 and :57 past each minute~\cite{zhao2026}, which divides time into 15~s slots. Many LEOViz tracks are short, noisy pieces that start in the middle of a slot, so we only trust tracks that begin at a slot boundary (from 1~s before to 2.5~s after it). This gives three cases at each boundary:
+  \begin{itemize}
+    \item \textbf{Switched:} a new track with a different satellite starts at the boundary.
+    \item \textbf{Kept (track continued):} no new track starts, and the previous slot's track (at least 5~s long) carries on across the boundary.
+    \item \textbf{Kept (track restarted):} a new track starts, but with the same satellite as before. This is most likely the dish re-acquiring the same satellite, or a naming error by LEOViz.
+  \end{itemize}
+  If none of these happen, the slot's satellite is unknown. Since each chunk is processed separately, a track carried over from the previous chunk looks new in the chunk's first slot, so if the satellite is unchanged there we count it as continued. With these rules, the serving satellite is identified for 90\% of seconds. We only count a boundary as a switch or a keep when both slots are back to back and both satellites are known.
+
+  \item \textbf{Measuring the effect of a reallocation (Q4).} To see what happens around each reallocation, we stack every 15~s slot on top of each other, using the time since the last reallocation as the x-axis, and compute the ping loss and median RTT in each 0.1~s bin. We then compare loss in the first 0.5~s after a reallocation with loss in the rest of the slot, both over all pings and within each trip. To test whether the difference holds across trips, we use a paired Wilcoxon signed-rank test (\texttt{scipy.stats.wilcoxon}).
+
+  \item \textbf{Finding outages (Q4).} We define an outage as at least 1~s in which every ping was lost, found by joining back-to-back 0.1~s bins with total loss. A gap in the data always ends an outage. We then record where in the 15~s cycle each outage starts.
+
+  \item \textbf{Grouping by satellite elevation (Q4).} LEOViz also gives the elevation angle of the serving satellite, where 90$^\circ$ is straight overhead. We group the seconds into elevation bands and compare loss and latency between them.
+
+  \item \textbf{Building the Q5 dataset.} For Q5, we build one row for every trip and $\sim$100~m square, using the same squares as Q1 and Q2. The value we want to explain is that trip's ping loss in that square. We keep only rows where the bus spent at least 5~s in the square, and squares that were driven through on at least 5 trips, which leaves 47,453 rows from 88 trips and 875 squares. Each row is given four groups of factors:
+  \begin{itemize}
+    \item \textbf{Location:} the square's ping loss on other trips.
+    \item \textbf{Obstruction:} the fraction of time the dish reported being obstructed.
+    \item \textbf{Satellite:} the serving satellite's average elevation, the number of satellites in view, and the share of time the satellite was identified. Missing values are filled with the median and flagged.
+    \item \textbf{Other:} morning or afternoon (which is also the direction of travel), days since September 9, bus speed, and whether the dish reported a persistently low SNR.
+  \end{itemize}
+
+  \item \textbf{Modelling the variation (Q5).} We predict each row's loss, adding one group of factors at a time, and record the share of the variation explained ($R^2$). We use two models: a linear regression, which is easy to interpret, and a gradient-boosted tree model (\texttt{HistGradientBoostingRegressor}), which can also pick up non-linear effects. To test the models on trips they have never seen, we use 5-fold cross-validation grouped by trip (\texttt{GroupKFold}), so all rows from one trip are always in the same fold. Rows are weighted by the number of pings sent. The location factor is computed inside every fold from the training trips only, so it never contains the answer for the trip being tested.
+
+  \item \textbf{Checking for day-to-day effects (Q5).} If day-level conditions such as weather made whole trips better or worse, the model's errors would be shifted the same way across a whole trip. To check this, we measure how much of the leftover error is a constant offset per trip.
+\end{enumerate}
+
+For our measurements in Q4 and Q5, we report loss as the share of 10~ms pings that got no reply, rather than the dish's own drop rate used in Q1 to Q3. Across all 88 trips, 6.6\% of pings were lost, compared to the 7.6\% average drop rate in Q1, so the numbers in the two sets of questions are not directly comparable.
+
+% ===============================================================
+\section{Results}
+\subsection{Q1: How does latency vary along the route, and are there locations with consistently high latency or degraded performance?}
+
+We began by examining a single full trip, the morning run of November 23, before looking at all 88 trips together. On this trip, the dish reported being obstructed only 0.6\% of the time, yet 5.1\% of pings were dropped (Figure~\ref{fig:nov23obs}). This means most packet loss happened while the dish did not report an obstruction, so the dish's obstruction flag alone does not explain where loss occurs. Both the reported obstructions and the dropped pings were concentrated in the stretch east of Port Renfrew, at roughly 48.50--48.55$^\circ$N and 124.3--124.4$^\circ$W.
+
+\begin{figure}[H]
+  \centering
+  \fig{obstructions_nov23.png}{0.48\textwidth}\hfill
+  \fig{droprate_nov23.png}{0.48\textwidth}
+  \caption{November 23 morning trip. Left: moments the dish reported an obstruction. Right: ping drop rate along the route.}
+  \label{fig:nov23obs}\label{fig:nov23drop}
+\end{figure}
+
+Aggregating all 88 full trips gives the same picture, as is seen in Figure~\ref{fig:dropall}. 
+
+\begin{figure}[H]
+  \centering
+  \fig{drop_rate_all_trips.png}{0.85\textwidth}
+  \caption{Mean ping drop rate per $\sim$100~m square, all 88 full trips.}
+  \label{fig:dropall}
+\end{figure}
+
+Loss is concentrated at the north-western, Port Renfrew, end of the route, and becomes much lower towards Sooke. As described in Section~5.1, removing the first 5 minutes of each trip did not change this map, so the high loss near Port Renfrew is not caused by the dish warming up. Splitting the route at 124.0$^\circ$W shows a clear difference between the two halves, as seen in Table~\ref{tab:q1}: the forested western half had an average drop rate of 11.0\%, compared to 3.1\% on the more open eastern half, about 3.5 times higher. Across the whole route, the average drop rate was 7.6\%.
+
+\begin{table}[H]
+  \centering\small
+  \begin{tabular}{lr}
+    \toprule
+    Metric (88 full trips) & Value \\
+    \midrule
+    Mean ping drop rate, whole route & 7.6\% \\
+    Mean ping drop rate, west of 124.0$^\circ$W & 11.0\% \\
+    Mean ping drop rate, east of 124.0$^\circ$W & 3.1\% \\
+    Median latency to PoP & 20.8 ms \\
+    Mean latency to PoP & 30.7 ms \\
+    Per-square mean latency, 5th--95th percentile & 19.1 -- 66.8 ms \\
+    \bottomrule
+  \end{tabular}
+  \caption{Route-wide performance over all 88 full trips.}
+  \label{tab:q1}
+\end{table}
+
+Latency shows a similar but weaker pattern, as is evident in Figure~\ref{fig:latall}. 
+
+\begin{figure}[H]
+  \centering
+  \fig{latency_all_trips.png}{0.85\textwidth}
+  \caption{Mean latency to the Starlink PoP per $\sim$100~m square, all 88 full trips.}
+  \label{fig:latall}
+\end{figure}
+
+Typical latency to the Starlink PoP was about 21~ms (median 20.8~ms), but occasional large spikes raised the mean to 30.7~ms. Across the 100 meter squares, average latency ranged from 19.1 to 66.8~ms, with the highest values near Port Renfrew and around 124.2$^\circ$W, several of which overlap with the worst areas for loss.
+
+Overall, our answer to Q1 is that there are clear problem areas along the route, mainly in the forested western half, where both loss and latency are consistently worse than on the eastern half.
+
+
+
+
+
+
+
+
+
+\subsection{Q2: Are performance patterns repeatable across different days when the bus passes the same locations?}
+
+If poor performance is caused by the location itself, then two separate groups of trips should agree on which parts of the route are bad. To test this, we compared each square's average values between two random halves of the 88 trips, across the 1,283 squares that appear in both halves, as seen in Figure~\ref{fig:repeat}.
+
+\begin{figure}[H]
+  \centering
+  \fig{repeatability.png}{0.9\textwidth}
+  \caption{Split half repeatability. Each point is one $\sim$100~m square; x is its mean from one half of the trips, y from the other half.}
+  \label{fig:repeat}
+\end{figure}
+
+
+We found that drop rate was highly repeatable, with a correlation of $r = 0.92$ between the two halves. Most squares cluster near zero loss in both halves, while the squares with high loss lie close to the diagonal, meaning they performed poorly in both groups of trips. Median latency was also fairly repeatable ($r = 0.79$), but mean latency was much less so ($r = 0.41$).
+
+These results show that where loss happens is largely a property of the location. Typical latency is also tied to location, but the large latency spikes are not: they occur in different squares on different trips, which is why the mean is much less repeatable than the median. This strong link between location and loss is also why location is the first factor considered in Research Question Q5.
+
+
+\subsection{Q3: How does performance differ between the outbound and return trips, or across times of day, days of the week and seasons?}
+
+Afternoon trips performed slightly worse than morning trips, as shown in Figure~\ref{fig:ampm}.
+
+
+\begin{figure}[H]
+  \centering
+  \fig{am_pm.png}{0.8\textwidth}
+  \caption{Per-trip drop rate (left) and median latency (right), morning vs.\ afternoon trips.}
+  \label{fig:ampm}
+\end{figure}
+
+
+The average drop rate was 6.9\% for morning trips and 8.3\% for afternoon trips ($p = 1.3\times10^{-6}$), and median latency was 20.4~ms in the morning compared to 21.4~ms in the afternoon ($p = 1.3\times10^{-9}$). While both differences are statistically significant, they are small, about 1.4 percentage points of loss and 1~ms of latency.
+
+Despite this, we cannot tell whether this difference comes from the time of day or the direction of travel, because the morning trip is always eastbound and the afternoon trip is always westbound. A direction effect is plausible, since an obstruction on one side of the road, such as a cliff or tree line, blocks a different part of the sky depending on which way the bus is oriented in. A parked test at both times of day, suggested in peer feedback, would show whether time of day matters at one spot, but could not capture these directional effects.
+
+Performance was very similar across days of the week, with average drop rates between 7.1\% and 7.9\% and median latency between 20.7 and 21.2~ms, so we found no meaningful weekday effect.
+
+Over the term, loss decreased slightly, from 8.3\% in September to 7.7\% in October and 6.9\% in November, as depicted in Figure~\ref{fig:term}. 
+
+
+\begin{figure}[H]
+  \centering
+  \fig{over_term.png}{0.8\textwidth}
+  \caption{Per-trip drop rate and median latency over the term (blue: morning, orange: afternoon).}
+  \label{fig:term}
+\end{figure}
+
+
+
+Most of this improvement came from the morning trips, which dropped from 7.6\% to 7.2\% to 5.7\%, while afternoon trips changed less, from 9.0\% to 8.1\% to 8.0\%. We did not test what caused this decrease. Falling leaves are one possible explanation, but much of the canopy along the route is likely coniferous.  Changes in weather, or in the actual Starlink network itself are also possible.
+
+Overall, the answer to Research Question Q3 is that performance does differ by time and direction, but these differences are small compared to the differences between locations along the route.
+
+
+
+
+
+\subsection{Q4: How frequently does the terminal switch between satellites, and how are satellite handovers related to changes in latency or temporary connectivity degradation?}
+
+We first looked at how often the dish actually changes satellite. Across the 41,627 slot boundaries where both satellites are known, the dish moved to a different satellite at 67\% of them, which is about 2.7 handovers per minute. When the dish does keep a satellite, it is usually not for long: 70\% of stints on one satellite last only a single 15~s slot, 20\% last two slots, and only about 4\% last a minute or more. Since a stint is also cut off by any slot with an unknown satellite, these values slightly understate how long satellites are kept. A typical trip uses around 300 different satellites.
+
+Next, we looked at what happens to the connection around each reallocation, as is seen in Figure~\ref{fig:cycle}.
+
+\begin{figure}[H]
+  \centering
+  \fig{handover_cycle.png}{0.75\textwidth}
+  \caption{Ping loss (top) and median RTT (bottom) against time since the last 15~s satellite reallocation, all 88 full trips.}
+  \label{fig:cycle}
+\end{figure}
+
+There is a clear spike right after each reallocation. Ping loss in the first 0.5~s after a reallocation was 14.0\%, compared to 6.4\% for the rest of the slot, and median RTT rose from about 21~ms to about 28~ms in the first 0.1~s. This was not caused by a few bad trips, as loss was higher right after a reallocation on all 88 trips, with a median of 2.2 times higher ($p = 3.7\times10^{-16}$). This matches the 15~s reconfiguration effect reported by Zhao et al.~\cite{zhao2026}. The smaller bump just before 15~s is the same spike arriving about 0.1~s early, which is likely a small clock difference between the logging computer and Starlink's schedule.
+
+To test whether the spike is caused by changing satellites, we split the boundaries by what happened to the satellite, as seen in Table~\ref{tab:q4cases}.
+
+\begin{table}[H]
+  \centering\small
+  \begin{tabular}{lrrrr}
+    \toprule
+    What happened at the boundary & Boundaries & Loss, first 0.5~s & Loss, rest of slot & Ratio \\
+    \midrule
+    Switched satellite & 27,945 & 19.4\% & 8.3\% & 2.35 \\
+    Kept (track restarted) & 2,379 & 23.3\% & 10.4\% & 2.25 \\
+    Kept (track continued) & 11,303 & 1.2\% & 1.9\% & 0.60 \\
+    \bottomrule
+  \end{tabular}
+  \caption{Ping loss after a reallocation, split by what happened to the serving satellite at the boundary.}
+  \label{tab:q4cases}
+\end{table}
+
+The spike appears when the dish switches to a different satellite, and is just as large when a new track starts on the same satellite. When the previous track simply carries on, however, there is no spike at all. This suggests that the loss comes from setting up a new connection at the boundary, rather than from the 15~s schedule itself or from the change of satellite. There is one important caveat. Slots where the track carries on also have much lower loss for the rest of the slot (1.9\% compared to 8.3\%), so part of this difference may be because LEOViz can only follow an unbroken track when the connection is clean. Our data cannot fully separate these two explanations.
+
+We also looked at longer losses of connection. We found 6,110 outages of at least 1~s with every ping lost, with a median length of 2.3~s. When each outage started within the 15~s cycle is shown in Figure~\ref{fig:outage_elev} (left).
+
+\begin{figure}[H]
+  \centering
+  \fig{outage_start_phase.png}{0.54\textwidth}\hfill
+  \fig{loss_by_elevation.png}{0.43\textwidth}
+  \caption{Left: when outages ($\geq$1~s of total loss) begin within the 15~s cycle; the dashed line is the count expected if outages were unrelated to reallocations. Right: ping loss by elevation of the serving satellite.}
+  \label{fig:outage_elev}
+\end{figure}
+
+12\% of outages started in the first 0.5~s after a reallocation, compared to the 3.3\% we would expect if outages had nothing to do with reallocations, making them more than three times as likely to start there. Still, most outages started at other times, so reallocations are linked to some outages, but not most of them.
+
+Loss also depended on where the serving satellite was in the sky, as seen in Figure~\ref{fig:outage_elev} (right). Loss fell steadily from 9.6\% when the satellite was below 40$^\circ$ to 4.1\% when it was nearly overhead, while median latency stayed at about 21~ms throughout. This is not necessarily cause and effect, since low satellites may be more common in some parts of the route than others, so elevation is partly mixed up with location.
+
+Lastly, the 10\% of seconds without an identified satellite are not a random sample. During these seconds, the bus was moving more slowly on average (29 compared to 39~km/h), and loss was lower (4.4\% compared to 6.9\%). This only affects the results that need a known satellite, namely the switching rate, Table~\ref{tab:q4cases}, and the elevation results. The reallocation spike and outage results use every ping.
+
+Overall, our answer to Q4 is that the dish changes satellite at about two-thirds of the 15~s reallocations, and each time a new connection is set up there is a short spike in loss on every trip, along with a jump in latency. Outages are also more likely to begin at this point, but the spike lasts only about half a second, so most of the loss on the route happens at other times.
+
+\subsection{Q5: To what extent can the observed variation in performance be explained by location, obstructions or satellite association, and what other factors may contribute?}
+
+To answer Q5, we measured how much of the variation in each trip's loss in each square could be explained by each group of factors, on trips the model had not seen. The results are seen in Table~\ref{tab:q5}.
+
+\begin{table}[H]
+  \centering\small
+  \begin{tabular}{lrrrr}
+    \toprule
+    & \multicolumn{2}{c}{$R^2$, cumulative} & \multicolumn{2}{c}{$R^2$, group alone} \\
+    \cmidrule(lr){2-3}\cmidrule(lr){4-5}
+    Factors & Linear & Boosted trees & Linear & Boosted trees \\
+    \midrule
+    Location (loss on other trips) & 0.379 & 0.356 & 0.379 & 0.356 \\
+    + Obstruction & 0.396 & 0.381 & 0.089 & 0.126 \\
+    + Satellite (elevation, satellites in view, share identified) & 0.402 & 0.396 & 0.016 & 0.023 \\
+    + Other (time, direction, season, speed, SNR) & 0.404 & 0.406 & 0.048 & 0.077 \\
+    \bottomrule
+  \end{tabular}
+  \caption{Share of the variation in per-trip, per-square ping loss explained on unseen trips, with factors added one group at a time (cumulative) and each group on its own (alone).}
+  \label{tab:q5}
+\end{table}
+
+We found that location is by far the biggest factor. Knowing how bad a square is on other trips explains about 36\% of the variation with the boosted trees, and about 38\% with the linear model. This agrees with Q2, where we found that bad spots are largely a property of the place.
+
+The other factors add little on top of location, as depicted in Figure~\ref{fig:variance}.
+
+\begin{figure}[H]
+  \centering
+  \fig{variance_explained.png}{0.85\textwidth}
+  \caption{Share of the variation in ping loss explained by each group of factors as they are added in turn (boosted trees, tested on unseen trips).}
+  \label{fig:variance}
+\end{figure}
+
+Adding obstruction adds about 2.5 percentage points, the satellite factors about 1.5 points, and time, direction, season, speed and SNR together about 1 point, so with every factor included both models explain about 40\% of the variation. On its own, obstruction explains about 13\%, but most of this overlaps with location, likely because the obstructed spots are the same forested spots that are bad on every trip. The satellite factors explain only about 2\% on their own.
+
+This leaves about 59\% of the variation unexplained. It is not a constant shift from one day to the next, as only 0.5\% of the leftover error is a constant offset per trip. This does not rule out conditions like rain that affect some places more than others, which we cannot test without weather data. Instead, most of the leftover error changes from square to square within a trip. A small part of this likely comes from the reallocation spikes in Q4, since the first second after each reallocation holds 11\% of all lost pings while making up only 7\% of the pings sent. As pointed out in peer feedback, another likely large part is noise from the small squares themselves. Loss comes in short bursts, and the bus passes through a 100~m square in under about ten seconds, so whether a burst lands in a given square on a given trip is largely chance. Larger squares would likely let location explain more, but we did not test this. Finally, some factors are not in our data at all, such as how busy each satellite is, Starlink's own scheduling decisions, and the exact line of sight through the trees, which the dish's obstruction flag largely misses.
+
+Overall, our answer to Q5 is that location explains about 36 to 38\% of the variation in loss, much more than obstruction, satellite or the other factors, which together add only about 2.5 to 5 percentage points. Almost none of the remaining 59\% is a constant shift between days, and it is likely due in large part to noise from small squares and short bursts of loss, along with factors we cannot measure.
+
+% ===============================================================
+\section{Discussion}
+
+
+Taken together, our results show that location is the largest factor we could measure behind poor Starlink performance on this route. Three separate pieces of evidence agree on this. In Q1, the forested western half of the route had a far higher drop rate than the open eastern half. In Q2, the same squares had high drop rates across two random halves of our trips, with a correlation of 0.92. In Q5, location explained far more of the variation in loss than obstruction, satellite or any of the other factors, which together added only a few percentage points on top of it. In comparison, the effects of time of day, day of the week and month that we found in Q3 were small.
+
+Satellite reallocations add short, regular spikes in loss on top of this location effect. In Q4, ping loss in the half second after a reallocation was more than double the rest of the slot (14.0\% compared to 6.4\%), and it was higher on every one of our 88 trips. However, the first second after a reallocation holds only about 11\% of all lost pings while making up 7\% of the pings sent, so most loss is not tied to reallocations. This also relates to a question raised in peer feedback, of whether Starlink could improve performance by switching satellites less often. Based on our results, this would likely help only a little. Most of the loss happens at other times in the slot, and the spike was just as large when the dish restarted a track on the same satellite, which suggests that it comes from setting up a new connection rather than from changing satellite. As noted in Q4, part of this difference may also be because LEOViz can only follow an unbroken track when the connection is clean. Even so, switching less often would not necessarily remove the spike.
+
+Our results also suggest that the dish's own obstruction flag does not capture the full picture. On the November 23 trip, the dish reported an obstruction only 0.6\% of the time, while 5.1\% of pings were dropped, and in Q5, obstruction explained little beyond what location already did. This means that relying on the dish's reported obstructions would underestimate how poorly some parts of the route perform, and that measuring actual packet loss gives a more complete view.
+
+Since poor performance is tied to specific and repeatable locations, avoidance measures could be planned for ahead of time. At the network level, a dish could switch satellites early before entering a known bad stretch. At the transport level, protocols could avoid treating this kind of predictable loss as congestion and slowing down unnecessarily. At the application level, apps could buffer data before the bus reaches a known problem area. We did not test any of these approaches, but our findings suggest that knowing where poor performance occurs on a recurring route is useful information for designing them.
+
+% ===============================================================
+\section{Limitations}
+
+As with any research project, our project faced a number of limitations in reaching our conclusions, and addressing these limitations allows for improved future work, as well as transparency in our experimental protocol. The first major limitation in terms of our collected data is that although we observe the same route many times, unlike studies of single or varied drives, ultimately, we are still looking at a single route with one bus, for around 12 weeks of continuous trips. While this is a significant improvement on observations from a single trip, it is important to note that extending the time frame during which we observe the bus is critical for further studies, as well as examining different repeated routes. A second limitation in our data collection that also extends into our conclusions is the absence of weather data. Although the data used in our work during this project is useful, adding weather data would help us check whether some of the variation we attribute to time or location is actually due to weather, and better understand how location, direction, and time affected performance as well. This is something that could be straightforward enough to perform in future iterations of this project. Another limitation of the dataset itself is that direction and time of day always change together, so we cannot separate their effects. While this could be amended by having the bus drive in alternating route directions each day, it is both impractical and highly unlikely to happen since the sole purpose of the bus is to transport students to and from school at fixed times daily. 
+
+In terms of limitations in our methodology, a significant one would be that research questions one through three use the dish's own status reports, while research questions four and five use our 10 ms pings. Due to this, loss is actually measured differently across each phase of our experiment, so numbers between the two phases are not directly comparable. A limitation due to the use of 100 m squares, raised in peer feedback, is the fact that these squares are passed through in just a few seconds, so per trip per square values can be quite noisy. This may have inflated the unexplained share in our findings for Research Question 5. On top of this, the serving satellite for Research Questions 4 and 5 is an estimate which we make using LEOViz, based on what part of the sky the dish is looking at, and where satellites actually are at that moment. Although it serves as a strong estimate, it may still be wrong. Separately, around 10\% of the time LEOViz could not make a match, so these seconds have no satellite. Those seconds had lower loss than the rest of our data, so the results from Research Questions Q4 and Q5 may not perfectly represent the whole dataset.
+
+Finally, since no pings were sent beyond the PoP, we do not measure any loss on the internet side. Although this isn't a direct limitation to what we wanted to discover during our research, it may have impacted conclusions we can make about QoS. 
+
+
+\note{Owner: Jasper. About half a page. A short intro sentence and a list is fine. Being upfront here makes the report stronger.
+\begin{itemize}
+\item One route, one bus, one fall term; no weather data.
+\item Direction and time of day always change together, so their effects can't be separated.
+\item Q1--Q3 use the dish's own status reports; Q4--Q5 use our 10~ms pings. They measure loss differently (7.6\% status drop rate vs 6.6\% ping loss), so numbers across the two halves are not directly comparable.
+\item A 100~m square is passed in a few seconds, so per-trip per-square values are noisy (Ali's comment) -- this likely inflates the unexplained share in Q5.
+\item The serving satellite is an estimate, missing for about 10\% of seconds, and those seconds are not a random sample.
+\item No pings beyond the PoP, so loss on the internet side is not measured.
+\end{itemize}}
+
+% ===============================================================
+\section{Future Work}
+
+As this is a term long project for UVic's CSC 466: "Overlay and Peer-To-Peer Networking" course, and the term is now over, we are not sure how much further our research with Starlink's performance over this school bus route may continue. However, we would gladly discuss further research with the teaching team. Either way, there are a few points we feel could be looked at to expand on the steps we have made so far. They are as follows:
+
+\begin{itemize}
+\item Compare morning and afternoon on open stretches only, to separate direction from time of day.
+\item Compare the change over the term west vs east of 124.0$^\circ$W. This came up in a student question, and we think it would help to further solidify findings about regional performance.
+\item Rerun Research Question 5 with larger squares, for example 250~m and 500~m. This is also something that came up during a student response to our video presentation, and may help us to mitigate potential inflation of the unexplained portion in Research Question 5.
+\item Add weather data, and keep collecting this through winter for a real seasonal comparison of early fall to late winter. 
+\item Determine a method to include seasonal satellite imagery to map canopy along the route. This would help us further examine things like seasonal effects on performance, and would let us test whether sparser canopy relates to better performance.
+\item Use the Research Question 5 model to flag trips and squares where loss is much higher than the Q5 model predicts, as a way to detect unusual events such as weather, network issues or new obstructions.
+\item Run the entire experiment for a full two year period, as this would give more concrete results for things like seasons, weather, and improvements in Starlink's own architecture and systems.
+\end{itemize}
+
+\note{Owner: Jasper. A short list (5--6 bullets):
+\begin{itemize}
+\item Compare AM and PM on open stretches only, to separate direction from time of day.
+\item Compare the change over the term west vs east of 124.0$^\circ$W (Esme's question).
+\item Rerun Q5 with larger squares, e.g. 250~m and 500~m (Ali's question).
+\item Add weather data; keep collecting through winter for a real seasonal comparison.
+\item Seasonal satellite imagery to map canopy along the route.
+\item Use the Q5 model to flag trips or squares much worse than expected.
+\end{itemize}}
+
+% ===============================================================
+\section{Conclusion}
+
+In this project, we studied the performance of a mobile Starlink dish on a school bus that drives the same route on Highway 14 twice every school day. Because the route stays the same while the time, direction and satellites change, we were able to largely separate the effect of location from these other factors across 88 full trips. Our results show that location is the largest factor we could measure behind poor performance: loss is concentrated in the forested western half of the route, the same places are bad across different groups of trips, and location explains far more of the variation in loss than obstruction, satellite or the other factors. In comparison, differences between morning and afternoon trips, days of the week and months were small. Satellite reallocations bring a short spike in loss, likely when the dish sets up a new connection, but most of the loss happens at other times. About 59\% of the variation in loss remains unexplained, which we think is largely noise from short bursts of loss falling in our small squares, although we did not test this. Since the bad spots on this route repeat from day to day, they are something that networks and applications could plan around in advance.
+
+% ===============================================================
+\section*{Acknowledgements}
+
+We would like to extend a sincere thank you to Jinwei Zhao for providing us with not only the opportunity to work with this project and its data, but for guiding us through completion of our work, providing us photos of the real bus and Starlink setup, and answering our many questions. An additional thanks to Dr. Pan for the opportunity to take this course and complete this research as our term long project.
+
+
+
+\begingroup\small
+\begin{thebibliography}{9}
+\bibitem{laniewski2025}
+D.~Laniewski, E.~Lanfer, and N.~Aschenbruck.
+\newblock Measuring mobile Starlink performance: A comprehensive look.
+\newblock \emph{IEEE Open Journal of the Communications Society}, 6:1266--1283, 2025.
+
+\bibitem{laniewski2024}
+D.~Laniewski, E.~Lanfer, S.~Beginn, J.~Dunker, M.~D\"uckers, and N.~Aschenbruck.
+\newblock Starlink on the road: A first look at mobile Starlink performance in central Europe.
+\newblock In \emph{2024 8th Network Traffic Measurement and Analysis Conference (TMA)}, pages 1--8, 2024.
+
+\bibitem{zhao2026}
+J.~Zhao, J.~Baude, A.~Ahangarpour, V.~K.~Devulapalli, S.~G.~L.~Divakarla, Z.-L.~Zhang, and J.~Pan.
+\newblock Demystifying Starlink network performance under vehicular mobility with dynamic beam switching.
+\newblock \emph{arXiv preprint arXiv:2601.13790}, 2026.
+\end{thebibliography}
+\endgroup
+
+% ===============================================================
+\appendix
+\section{Statement of Contributions}
+\note{Required. Write together with Rowan (about 10:45 tonight) and keep it accurate. Two short paragraphs or a table, one per person:
+\begin{itemize}
+\item Jasper: data download and cleaning, Q1--Q3 analysis (\texttt{q123.ipynb}), slides 1--12 of the presentation, the biweekly updates, report sections written (list them).
+\item Rowan: LEOViz satellite identification, Q4--Q5 analysis (\texttt{q45.ipynb}), the website, slides 13--22, report sections written (list them).
+\item Shared: proposal, research questions, peer-feedback replies, anything else you both did.
+\end{itemize}}
+
+\begin{table}[H]
+  \centering\small
+  \begin{tabular}{p{0.14\textwidth}p{0.8\textwidth}}
+    \toprule
+    Member & Contributions \\
+    \midrule
+    Jasper &
+      Data download and setup (\texttt{rclone}, unpacking, cleaning);
+      Q1--Q3 analysis in \texttt{q123.ipynb} (trip loading, GPS merge, route maps, split-half repeatability, AM/PM, weekday and monthly comparisons);
+      presentation slides and recording for the introduction, dataset and Q1--Q3;
+      README and logbook;
+      report sections: Introduction, Background, Dataset, Methodology (Q1--Q3), Results (Q1--Q3), Discussion, Limitations, Future Worki have . \\
+    \addlinespace
+    Rowan &
+      Satellite identification with LEOViz for all trips;
+      Q4--Q5 analysis in \texttt{q45.ipynb} (handover timing, switched vs.\ kept comparison, outages, elevation, variance model);
+      project website;
+      presentation slides and recording for Q4, Q5 and the conclusion;
+      report sections: Abstract, Conclusion, Discussion (Q4), Methodology (Q4--Q5), Results (Q4--Q5). \\
+    \addlinespace
+    Shared &
+      Project proposal and choice of research questions;
+      biweekly updates;
+      replies to supervisor and peer feedback;
+      GitHub repository;
+      Statement of Contributions. \\
+    \bottomrule
+  \end{tabular}
+  \caption{Contributions of each team member.}
+  \label{tab:contrib}
+\end{table}
+
+\section{Use of AI Tools}
+All data collection setup, data processing, analysis and results in this project are our own or come from the instructions provided by course TA Jinwei Zhao, and come from our notebooks (\texttt{q123.ipynb} and \texttt{q45.ipynb}). We used AI assistants, including Claude by Anthropic and Gemini by Google, as a support tool throughout the project: for guidance and code suggestions while writing our notebooks, and for help drafting and editing our updates, slides, website and parts of this report. We reviewed, corrected and edited all AI-assisted outputs, and checked every number in any text output against our own notebook output.
+
+\end{document}
