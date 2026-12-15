@@ -8,9 +8,11 @@ A CSC 466 research project measuring how a Starlink dish on a school bus perform
 **Course:** CSC 466, University of Victoria, Fall 2026
 **Prof. / Supervisor:** Dr. Pan / Jinwei Zhao
 
-## Status (December 9, 2026)
+## Status (December 14, 2026)
 
-Analysis is complete for all five research questions on the full dataset (88 trips). The presentation was submitted December 4. Still to come: the final report (Dec 14) and finishing the website (Dec 21).
+All five research questions are answered on the full dataset (88 trips). The presentation was submitted December 4 and the final report on December 14. Still to come: finishing the website (Dec 21).
+
+**Final report:** [`deliverables/final_report/CSC466_Final_Report_Jasper_Rowan.pdf`](deliverables/final_report/CSC466_Final_Report_Jasper_Rowan.pdf)
 
 ## The Problem
 
@@ -38,7 +40,7 @@ The data is saved in 30-minute chunks, one session per trip. We kept the 88 full
 **Q1: Route hotspots**
 - Ping loss averages 7.6%: 11.0% on the forested western half (west of 124.0°W, about Jordan River) and 3.1% on the eastern half.
 - Median latency is 20.8 ms. The mean is 30.7 ms because of spikes.
-- Median latency in each ~100 m square ranges from 19.1 to 66.8 ms. The worst stretch is around Port Renfrew.
+- Average latency per ~100 m square ranges from 19.1 to 66.8 ms (5th–95th percentile). The worst stretch is around Port Renfrew.
 - Obstruction alone does not explain the loss. On the Nov 23 trip, the dish reported obstruction 0.6% of the time but dropped 5.1% of pings.
 
 **Q2: Repeatability**
@@ -53,14 +55,14 @@ The data is saved in 30-minute chunks, one session per trip. We kept the 88 full
 **Q4: Satellite switching**
 - The dish is reassigned a satellite every 15 s. It changes satellite at 67% of these boundaries, about 2.7 times per minute, and a trip uses a median of 296 satellites.
 - Loss in the first 0.5 s after a boundary is 14.0%, compared with 6.4% for the rest of the slot. This held on all 88 trips (Wilcoxon p = 3.7×10⁻¹⁶).
-- The spike comes from actually switching satellites. When the dish kept the same satellite, the boundary had no spike.
+- The spike appears whenever a new connection is set up (a new satellite, or the same satellite re-acquired), and not when the previous track simply continues. Part of this difference may be because LEOViz can only follow an unbroken track when the connection is clean.
 - 12% of outages start in the first 0.5 s of a slot, against 3% expected by chance.
 - Loss falls as the serving satellite gets higher in the sky: 9.6% below 40°, 4.1% above 80°.
 
 **Q5: What explains the variation**
 - We predicted loss per trip in each ~100 m square, tested on held-out trips.
 - Location alone explains about 36–38% of the variation (R²). Adding obstruction, satellite and other factors brings this to about 40%.
-- The other ~60% is short-term variation that these features don't capture.
+- Almost none of the remaining ~59% is a constant day-to-day shift. It is likely mostly noise from short bursts of loss falling in small squares, plus factors we can't measure.
 
 ## This Repository
 
@@ -71,7 +73,7 @@ The data is saved in 30-minute chunks, one session per trip. We kept the 88 full
 | `rowan.ipynb` | Rowan's earlier exploratory notebook |
 | `index.html` | Project website, hosted on GitHub Pages |
 | `images/` | Figures exported from the notebooks |
-| `deliverables/` | Biweekly updates (Update 1, midterm, Update 3, Update 4) |
+| `deliverables/` | Biweekly updates (Update 1, midterm, Update 3, Update 4) and the final report (`final_report/`: PDF, LaTeX source and figures) |
 | `research_questions.md` | The research questions from our supervisor |
 | `logbook.md` | Project logbook |
 
